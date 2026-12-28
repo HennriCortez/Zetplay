@@ -10,6 +10,7 @@ import net.minecraft.client.KeyMapping;
 public class ZetPlayClient implements ClientModInitializer {
 
     public static volatile ZetPlayNetwork.PlayerStatePayload latestState = null;
+    public static volatile ZetPlayNetwork.SearchResultsPayload latestSearch = null;
 
     private static KeyMapping openGuiKey;
 
@@ -23,6 +24,10 @@ public class ZetPlayClient implements ClientModInitializer {
 
         ClientPlayNetworking.registerGlobalReceiver(ZetPlayNetwork.PlayerStatePayload.TYPE, (payload, context) -> {
             context.client().execute(() -> latestState = payload);
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(ZetPlayNetwork.SearchResultsPayload.TYPE, (payload, context) -> {
+            context.client().execute(() -> latestSearch = payload);
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

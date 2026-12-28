@@ -78,8 +78,47 @@ public class ZetPlayNetwork {
         }
     }
 
+    public record SearchResultsPayload(
+            List<String> titles,
+            List<String> urls,
+            List<String> durations
+    ) implements CustomPacketPayload {
+        public static final Type<SearchResultsPayload> TYPE =
+                new Type<>(Identifier.fromNamespaceAndPath(ZetPlayMod.MOD_ID, "search_results"));
+
+        public static final StreamCodec<RegistryFriendlyByteBuf, SearchResultsPayload> CODEC =
+                StreamCodec.of(
+                        (buf, val) -> {
+                            ByteBufCodecs.VAR_INT.encode(buf, val.titles().size());
+                            for (int i = 0; i < val.titles().size(); i++) {
+                                ByteBufCodecs.STRING_UTF8.encode(buf, val.titles().get(i));
+                                ByteBufCodecs.STRING_UTF8.encode(buf, val.urls().get(i));
+                                ByteBufCodecs.STRING_UTF8.encode(buf, val.durations().get(i));
+                            }
+                        },
+                        buf -> {
+                            int count = ByteBufCodecs.VAR_INT.decode(buf);
+                            List<String> titles = new ArrayList<>(count);
+                            List<String> urls = new ArrayList<>(count);
+                            List<String> durations = new ArrayList<>(count);
+                            for (int i = 0; i < count; i++) {
+                                titles.add(ByteBufCodecs.STRING_UTF8.decode(buf));
+                                urls.add(ByteBufCodecs.STRING_UTF8.decode(buf));
+                                durations.add(ByteBufCodecs.STRING_UTF8.decode(buf));
+                            }
+                            return new SearchResultsPayload(titles, urls, durations);
+                        }
+                );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public static void register() {
         PayloadTypeRegistry.clientboundPlay().register(PlayerStatePayload.TYPE, PlayerStatePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SearchResultsPayload.TYPE, SearchResultsPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(PlayerActionPayload.TYPE, PlayerActionPayload.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(PlayerActionPayload.TYPE, (payload, context) -> {
@@ -90,6 +129,11 @@ public class ZetPlayNetwork {
 
     private static void handleAction(ServerPlayer sender, String action, int arg) {
         ZetPlayPlugin plugin = ZetPlayPlugin.INSTANCE;
+        if (action.startsWith("SEARCH_QUERY:")) {
+            String q = action.substring("SEARCH_QUERY:".length()).trim();
+            if (!q.isEmpty()) searchAndSend(sender, q);
+            return;
+        }
         if (action.startsWith("PLAY_QUERY:")) {
             String q = action.substring("PLAY_QUERY:".length()).trim();
             if (!q.isEmpty()) ZetPlayCommands.handlePlay(sender, q);
@@ -118,6 +162,43 @@ public class ZetPlayNetwork {
                 if (plugin != null) plugin.playQueue.requestSeek(arg);
             }
         }
+    }
+
+    private static void searchAndSend(ServerPlayer sender, String query) {
+        Thread t = new Thread(() -> {
+            List<String> titles = new ArrayList<>();
+            List<String> urls = new ArrayList<>();
+            List<String> durations = new ArrayList<>();
+            try {
+                Process p = BinaryManager.withPath(new ProcessBuilder(
+                        BinaryManager.getYtDlp(),
+                        "--flat-playlist",
+                        "--dump-json",
+                        "ytsearch5:" + query
+                )).redirectErrorStream(false).start();
+
+                try (var br = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
+                    String line;
+                    while ((line = br.readLine()) != null) {
+                        var obj = com.google.gson.JsonParser.parseString(line).getAsJsonObject();
+                        String title = obj.has("title") && !obj.get("title").isJsonNull() ? obj.get("title").getAsString() : query;
+                        String url = obj.has("url") && !obj.get("url").isJsonNull() ? obj.get("url").getAsString() : title;
+                        String dur = obj.has("duration_string") && !obj.get("duration_string").isJsonNull() ? obj.get("duration_string").getAsString() : "";
+                        titles.add(title);
+                        urls.add(url);
+                        durations.add(dur);
+                    }
+                }
+                p.waitFor();
+            } catch (Exception e) {
+                ZetPlayMod.LOGGER.warn("[ZetPlay] Search failed for '{}': {}", query, e.getMessage());
+            }
+            if (ServerPlayNetworking.canSend(sender, SearchResultsPayload.TYPE)) {
+                ServerPlayNetworking.send(sender, new SearchResultsPayload(titles, urls, durations));
+            }
+        }, "zetplay-search");
+        t.setDaemon(true);
+        t.start();
     }
 
     public static void broadcastState(MinecraftServer server, String title, boolean paused, long elapsedMs,
