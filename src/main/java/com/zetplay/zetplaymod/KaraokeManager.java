@@ -1,5 +1,9 @@
 package com.zetplay.zetplaymod;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import de.maxhenkel.voicechat.api.VoicechatConnection;
 import de.maxhenkel.voicechat.api.VoicechatServerApi;
 import de.maxhenkel.voicechat.api.audiochannel.StaticAudioChannel;
@@ -9,9 +13,18 @@ import de.maxhenkel.voicechat.api.opus.OpusEncoder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class KaraokeManager {
 
@@ -21,6 +34,13 @@ public class KaraokeManager {
 
     private static final Map<UUID, Integer> calibratedOffsets = new ConcurrentHashMap<>();
     private static final Map<UUID, CalibrationSession> calibrations = new ConcurrentHashMap<>();
+
+    public record LyricLine(long timeMs, String text) {}
+
+    private static volatile List<LyricLine> currentLyrics = Collections.emptyList();
+    private static volatile long songStartMs = 0;
+    private static int lyricTickCounter = 0;
+    private static final Pattern LRC_PATTERN = Pattern.compile("\\[(\\d{2}):(\\d{2})\\.(\\d{2,3})](.*)");
 
     public record KaraokeEntry(String query, List<ServerPlayer> singers) {
         public String singerNames() {
@@ -136,12 +156,18 @@ public class KaraokeManager {
             }
         }
         recomputeMaxOffset();
+        songStartMs = System.currentTimeMillis();
+        lyricTickCounter = 0;
         active = true;
+        if (currentEntry != null) {
+            fetchLyricsAsync(currentEntry.query());
+        }
     }
 
     public static void stopSession() {
         active = false;
         currentEntry = null;
+        currentLyrics = Collections.emptyList();
         karaokeQueue.clear();
         if (mainChannel != null && ZetPlayPlugin.INSTANCE != null && ZetPlayPlugin.INSTANCE.getServerApi() != null) {
             VoicechatServerApi api = ZetPlayPlugin.INSTANCE.getServerApi();
@@ -241,6 +267,11 @@ public class KaraokeManager {
             singerChannel.send(singerEncoder.encode(musicFrame));
         }
 
+        if (++lyricTickCounter >= 10) {
+            lyricTickCounter = 0;
+            updateLyricsActionBar();
+        }
+
         int delayFrames = maxOffsetMs / FRAME_MS;
         backtrackDelayBuffer.offer(musicFrame);
         short[] delayedMusic = backtrackDelayBuffer.size() > delayFrames
@@ -266,6 +297,97 @@ public class KaraokeManager {
             }
         }
         return mixed;
+    }
+
+    private static void fetchLyricsAsync(String query) {
+        currentLyrics = Collections.emptyList();
+        Thread t = new Thread(() -> {
+            try {
+                String encoded = URLEncoder.encode(query, StandardCharsets.UTF_8);
+                HttpClient client = HttpClient.newBuilder()
+                        .connectTimeout(Duration.ofSeconds(10))
+                        .build();
+                HttpRequest req = HttpRequest.newBuilder(URI.create("https://lrclib.net/api/search?q=" + encoded))
+                        .header("User-Agent", "ZetPlay-Minecraft-Mod/3.0")
+                        .timeout(Duration.ofSeconds(10))
+                        .GET()
+                        .build();
+                HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+                if (resp.statusCode() != 200) return;
+
+                JsonArray arr = JsonParser.parseString(resp.body()).getAsJsonArray();
+                for (JsonElement el : arr) {
+                    JsonObject obj = el.getAsJsonObject();
+                    if (obj.has("syncedLyrics") && !obj.get("syncedLyrics").isJsonNull()) {
+                        String lrc = obj.get("syncedLyrics").getAsString();
+                        if (!lrc.isBlank()) {
+                            currentLyrics = parseLrc(lrc);
+                            ZetPlayMod.LOGGER.info("[ZetPlay/Karaoke] Loaded {} synced lyric lines for '{}'.", currentLyrics.size(), query);
+                            return;
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                ZetPlayMod.LOGGER.warn("[ZetPlay/Karaoke] Failed to fetch lyrics for '{}': {}", query, e.getMessage());
+            }
+        }, "zetplay-lyrics");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private static List<LyricLine> parseLrc(String lrc) {
+        List<LyricLine> lines = new ArrayList<>();
+        for (String raw : lrc.split("\n")) {
+            Matcher m = LRC_PATTERN.matcher(raw.trim());
+            if (m.matches()) {
+                long min = Long.parseLong(m.group(1));
+                long sec = Long.parseLong(m.group(2));
+                String msStr = m.group(3);
+                long ms = msStr.length() == 2 ? Long.parseLong(msStr) * 10 : Long.parseLong(msStr);
+                String text = m.group(4).trim();
+                if (!text.isEmpty()) {
+                    lines.add(new LyricLine(min * 60_000L + sec * 1000L + ms, text));
+                }
+            }
+        }
+        lines.sort(Comparator.comparingLong(LyricLine::timeMs));
+        return lines;
+    }
+
+    private static void updateLyricsActionBar() {
+        List<LyricLine> lyrics = currentLyrics;
+        if (lyrics.isEmpty()) return;
+
+        long elapsed = System.currentTimeMillis() - songStartMs;
+        String singerLine = findLyricAt(lyrics, elapsed);
+        String audienceLine = findLyricAt(lyrics, Math.max(0, elapsed - maxOffsetMs));
+
+        for (ServerPlayer p : singerPlayersMap.values()) {
+            if (!singerLine.isEmpty()) {
+                p.sendSystemMessage(Component.literal("§d♪ §f" + singerLine), true);
+            }
+        }
+
+        ServerPlayer anySinger = singerPlayersMap.values().stream().findFirst().orElse(null);
+        if (anySinger != null && anySinger.getServer() != null && !audienceLine.isEmpty()) {
+            for (ServerPlayer p : anySinger.getServer().getPlayerList().getPlayers()) {
+                if (!singers.contains(p.getUUID())) {
+                    p.sendSystemMessage(Component.literal("§d♪ §f" + audienceLine), true);
+                }
+            }
+        }
+    }
+
+    private static String findLyricAt(List<LyricLine> lyrics, long timeMs) {
+        String latest = "";
+        for (LyricLine line : lyrics) {
+            if (line.timeMs() <= timeMs) {
+                latest = line.text();
+            } else {
+                break;
+            }
+        }
+        return latest;
     }
 
     private static short[] generateClickFrame(int samples) {
