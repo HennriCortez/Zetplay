@@ -124,7 +124,7 @@ public class ZetPlayPlugin implements VoicechatPlugin {
         }
 
         channel.setCategory(ZETPLAY_CATEGORY_ID);
-        KaraokeManager.init(serverApi, ZETPLAY_CATEGORY_ID);
+        KaraokeManager.init(serverApi, channel, ZETPLAY_CATEGORY_ID);
 
         ZetPlayMod.LOGGER.info("[ZetPlay] Static audio channel 'ZetPlay' created with volume category.");
         running = true;

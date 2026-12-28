@@ -30,10 +30,12 @@ public class KaraokeManager {
     private static final LinkedBlockingQueue<short[]> backtrackDelayBuffer = new LinkedBlockingQueue<>();
 
     private static volatile int maxOffsetMs = DEFAULT_JITTER_MS;
+    private static StaticAudioChannel mainChannel;
     private static StaticAudioChannel singerChannel;
     private static OpusEncoder singerEncoder;
 
-    public static void init(VoicechatServerApi serverApi, String categoryId) {
+    public static void init(VoicechatServerApi serverApi, StaticAudioChannel audienceChannel, String categoryId) {
+        mainChannel = audienceChannel;
         singerEncoder = serverApi.createEncoder();
         singerChannel = serverApi.createStaticAudioChannel(SINGER_CHANNEL_ID);
         if (singerChannel != null) {
@@ -74,9 +76,12 @@ public class KaraokeManager {
             singerPlayersMap.put(p.getUUID(), p);
             decoders.put(p.getUUID(), serverApi.createDecoder());
             singerMicBuffers.put(p.getUUID(), new LinkedBlockingQueue<>(50));
-            if (singerChannel != null) {
-                VoicechatConnection conn = serverApi.getConnectionOf(p.getUUID());
-                if (conn != null) {
+            VoicechatConnection conn = serverApi.getConnectionOf(p.getUUID());
+            if (conn != null) {
+                if (mainChannel != null) {
+                    mainChannel.removeTarget(conn);
+                }
+                if (singerChannel != null) {
                     singerChannel.addTarget(conn);
                 }
             }
@@ -87,6 +92,15 @@ public class KaraokeManager {
 
     public static void stopSession() {
         active = false;
+        if (mainChannel != null && ZetPlayPlugin.INSTANCE != null && ZetPlayPlugin.INSTANCE.getServerApi() != null) {
+            VoicechatServerApi api = ZetPlayPlugin.INSTANCE.getServerApi();
+            for (UUID id : singers) {
+                VoicechatConnection conn = api.getConnectionOf(id);
+                if (conn != null) {
+                    mainChannel.addTarget(conn);
+                }
+            }
+        }
         singers.clear();
         singerPlayersMap.clear();
         decoders.values().forEach(OpusDecoder::close);
