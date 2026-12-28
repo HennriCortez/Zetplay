@@ -232,7 +232,7 @@ private void startSendThread() {
             playQueue.clearStop();
             ZetPlayMod.LOGGER.info("[ZetPlay] Now playing: {}", track.title());
             if (!KaraokeManager.isActive()) {
-                KaraokeManager.fetchLyricsForPlay(track.title());
+                KaraokeManager.fetchLyricsForPlay(track.query());
             }
 
             try {

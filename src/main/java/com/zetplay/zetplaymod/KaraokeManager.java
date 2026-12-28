@@ -467,9 +467,9 @@ public class KaraokeManager {
         String current = lyrics.get(idx).text();
         String next = (idx + 1 < lyrics.size()) ? lyrics.get(idx + 1).text() : "";
         if (idx % 2 == 0) {
-            return next.isEmpty() ? "§d♪ §f" + current : "§d♪ §f" + current + "\n§7" + next;
+            return next.isEmpty() ? "§d♪ §f" + current : "§d♪ §f" + current + "  §8|  §7" + next;
         } else {
-            return next.isEmpty() ? "§7 \n§d♪ §f" + current : "§7" + next + "\n§d♪ §f" + current;
+            return next.isEmpty() ? "§d♪ §f" + current : "§7" + next + "  §8|  §d♪ §f" + current;
         }
     }
 
