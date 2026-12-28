@@ -65,6 +65,19 @@ public class ZetPlayCommands {
                 )
         );
 
+        // ── /lyrics ───────────────────────────────────────────────────────────
+        dispatcher.register(
+            Commands.literal("lyrics")
+                .executes(context -> {
+                    ServerPlayer player = context.getSource().getPlayerOrException();
+                    boolean shown = KaraokeManager.toggleLyrics(player.getUUID());
+                    player.sendSystemMessage(Component.literal(shown
+                            ? "§a[ZetPlay] Lyrics enabled."
+                            : "§e[ZetPlay] Lyrics hidden."));
+                    return 1;
+                })
+        );
+
         // ── /karaoke ──────────────────────────────────────────────────────────
         dispatcher.register(
             Commands.literal("karaoke")
@@ -90,16 +103,6 @@ public class ZetPlayCommands {
                             return 1;
                         })
                     )
-                )
-                .then(Commands.literal("lyrics")
-                    .executes(context -> {
-                        ServerPlayer player = context.getSource().getPlayerOrException();
-                        boolean shown = KaraokeManager.toggleLyrics(player.getUUID());
-                        player.sendSystemMessage(Component.literal(shown
-                                ? "§a[ZetPlay] Karaoke lyrics enabled."
-                                : "§e[ZetPlay] Karaoke lyrics hidden."));
-                        return 1;
-                    })
                 )
                 .then(Commands.literal("lyricshift")
                     .then(Commands.argument("seconds", DoubleArgumentType.doubleArg(-60.0, 60.0))
@@ -297,7 +300,14 @@ public class ZetPlayCommands {
         sender.sendSystemMessage(Component.literal("§b[ZetPlay] §fRegistered radio station §e" + name.toLowerCase() + "§f -> §7" + url));
     }
 
+    private static volatile MinecraftServer serverInstance;
+
+    public static MinecraftServer getServer() {
+        return serverInstance;
+    }
+
     public static void handlePlay(ServerPlayer sender, String query) {
+        serverInstance = sender.level().getServer();
         ZetPlayPlugin plugin = ZetPlayPlugin.INSTANCE;
         MinecraftServer server = sender.level().getServer();
         if (plugin == null || server == null) return;

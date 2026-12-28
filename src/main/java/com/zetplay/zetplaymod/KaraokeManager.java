@@ -155,6 +155,44 @@ public class KaraokeManager {
         return 140;
     }
 
+    public static void fetchLyricsForPlay(String query) {
+        songStarted = false;
+        songStartMs = System.currentTimeMillis();
+        lyricShiftMs = 0;
+        lyricTickCounter = 0;
+        fetchLyricsAsync(query);
+    }
+
+    public static void clearPlayLyrics() {
+        currentLyrics = Collections.emptyList();
+        songStarted = false;
+    }
+
+    public static void tickPlayLyrics(short[] musicFrame, net.minecraft.server.MinecraftServer server) {
+        if (currentLyrics.isEmpty() || server == null) return;
+        if (!songStarted) {
+            for (short s : musicFrame) {
+                if (s != 0) {
+                    songStarted = true;
+                    songStartMs = System.currentTimeMillis();
+                    break;
+                }
+            }
+        }
+        if (++lyricTickCounter >= 10) {
+            lyricTickCounter = 0;
+            long elapsed = (System.currentTimeMillis() - songStartMs) + lyricShiftMs;
+            String line = formatLyricAt(currentLyrics, elapsed);
+            if (!line.isEmpty()) {
+                for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                    if (!lyricsHidden.contains(p.getUUID())) {
+                        p.sendSystemMessage(Component.literal(line), true);
+                    }
+                }
+            }
+        }
+    }
+
     public static boolean isActive() {
         return active;
     }

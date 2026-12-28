@@ -188,6 +188,8 @@ private void startSendThread() {
                 }
                 if (KaraokeManager.isActive()) {
                     pcm = KaraokeManager.processFrame(pcm);
+                } else {
+                    KaraokeManager.tickPlayLyrics(pcm, ZetPlayCommands.getServer());
                 }
                 byte[] opus = encoder.encode(pcm);
                 if (opus != null && opus.length > 0) {
@@ -229,6 +231,9 @@ private void startSendThread() {
             playQueue.clearSkip();
             playQueue.clearStop();
             ZetPlayMod.LOGGER.info("[ZetPlay] Now playing: {}", track.title());
+            if (!KaraokeManager.isActive()) {
+                KaraokeManager.fetchLyricsForPlay(track.title());
+            }
 
             try {
                 Path downloaded;
@@ -263,6 +268,8 @@ private void startSendThread() {
                 if (nextKaraoke != null && !nextKaraoke.singers().isEmpty()) {
                     ZetPlayCommands.handlePlay(nextKaraoke.singers().get(0), nextKaraoke.query());
                 }
+            } else if (!KaraokeManager.isActive()) {
+                KaraokeManager.clearPlayLyrics();
             }
 
             playQueue.setCurrent(null);
