@@ -271,7 +271,19 @@ private void startSendThread() {
                     }
                 }
 
-                ZetPlayAudio.stream(downloaded, playQueue, pcm -> pcmQueue.offer(pcm));
+                long seekSec = 0;
+                while (running) {
+                    ZetPlayAudio.stream(downloaded, seekSec, playQueue, pcm -> pcmQueue.offer(pcm));
+                    long nextSeek = playQueue.getAndClearSeekTarget();
+                    if (nextSeek >= 0 && !playQueue.isStopRequested()) {
+                        playQueue.clearSkip();
+                        pcmQueue.clear();
+                        seekSec = nextSeek;
+                        KaraokeManager.setElapsedMs(seekSec * 1000L);
+                    } else {
+                        break;
+                    }
+                }
 
             } catch (Exception e) {
                 ZetPlayMod.LOGGER.error("[ZetPlay] Play error: {}", e.getMessage());

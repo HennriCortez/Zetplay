@@ -87,6 +87,15 @@ public class ZetPlayAudio {
             ZetPlayQueue queue,
             Consumer<short[]> frameConsumer
     ) {
+        return stream(downloaded, 0, queue, frameConsumer);
+    }
+
+    public static boolean stream(
+            Path downloaded,
+            long startSeconds,
+            ZetPlayQueue queue,
+            Consumer<short[]> frameConsumer
+    ) {
         final short[] EOF_SENTINEL = new short[0];
         final BlockingQueue<short[]> frameBuffer = new ArrayBlockingQueue<>(300);
         Process ffmpeg = null;
@@ -96,6 +105,7 @@ public class ZetPlayAudio {
 
             ffmpeg = BinaryManager.withPath(new ProcessBuilder(
                 BinaryManager.getFfmpeg(), "-hide_banner", "-loglevel", "error",
+                "-ss", String.valueOf(Math.max(0, startSeconds)),
                 "-i", downloaded.toString(),
                 "-vn",
                 "-af", "pan=mono|c0=0.5*c0+0.5*c1",

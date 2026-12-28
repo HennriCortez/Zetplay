@@ -122,6 +122,11 @@ public class KaraokeManager {
         return false; // now hidden
     }
 
+    public static void setElapsedMs(long elapsedMs) {
+        songStartMs = System.currentTimeMillis() - Math.max(0, elapsedMs);
+        songStarted = true;
+    }
+
     public static void shiftLyrics(double seconds) {
         lyricShiftMs += Math.round(seconds * 1000.0);
     }

@@ -50,6 +50,20 @@ public class ZetPlayQueue {
     public boolean isPaused() { return paused; }
     public void setPaused(boolean p) { paused = p; }
 
+    private volatile long seekTargetSeconds = -1;
+
+    public void requestSeek(long seconds) {
+        this.seekTargetSeconds = Math.max(0, seconds);
+        this.skipRequested = true;
+        this.paused = false;
+    }
+
+    public long getAndClearSeekTarget() {
+        long t = this.seekTargetSeconds;
+        this.seekTargetSeconds = -1;
+        return t;
+    }
+
     public boolean isSkipRequested() { return skipRequested; }
     public void requestSkip() { skipRequested = true; paused = false; }
     public void clearSkip() { skipRequested = false; }

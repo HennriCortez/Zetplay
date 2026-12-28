@@ -55,7 +55,19 @@ public class ZetPlayScreen extends Screen {
         if (state != null) {
             long sec = Math.max(0, state.elapsedMs() / 1000);
             String timeStr = String.format("%d:%02d  (Lyric shift: %.1fs)", sec / 60, sec % 60, state.lyricShiftMs() / 1000.0);
-            g.drawCenteredString(this.font, "§7" + timeStr, cx, 40, 0xAAAAAA);
+            g.drawCenteredString(this.font, "§7" + timeStr, cx, 36, 0xAAAAAA);
+
+            // Spotify-style clickable progress bar (assumes 4:00 max or last lyric timestamp)
+            long totalSec = 240;
+            if (!state.lyricTimes().isEmpty()) {
+                totalSec = Math.max(60, state.lyricTimes().get(state.lyricTimes().size() - 1) / 1000 + 10);
+            }
+            int barW = 260;
+            int barX = cx - barW / 2;
+            int barY = 50;
+            g.fill(barX, barY, barX + barW, barY + 6, 0xFF444444);
+            double ratio = Math.min(1.0, Math.max(0.0, (double) sec / totalSec));
+            g.fill(barX, barY, barX + (int) (barW * ratio), barY + 6, 0xFF1DB954);
 
             // Lyrics panel
             int listTop = 98;
@@ -93,10 +105,26 @@ public class ZetPlayScreen extends Screen {
         if (state == null || state.lyricTexts().isEmpty()) return false;
 
         int cx = this.width / 2;
-        int listTop = 98;
-        int listBottom = this.height - 20;
         double mouseX = event.x();
         double mouseY = event.y();
+
+        // Click on progress bar to seek backtrack
+        int barW = 260;
+        int barX = cx - barW / 2;
+        int barY = 48;
+        if (mouseX >= barX && mouseX <= barX + barW && mouseY >= barY && mouseY <= barY + 10) {
+            long totalSec = 240;
+            if (!state.lyricTimes().isEmpty()) {
+                totalSec = Math.max(60, state.lyricTimes().get(state.lyricTimes().size() - 1) / 1000 + 10);
+            }
+            double ratio = (mouseX - barX) / barW;
+            int targetSec = (int) Math.round(ratio * totalSec);
+            sendAction("SEEK_TRACK", targetSec);
+            return true;
+        }
+
+        int listTop = 98;
+        int listBottom = this.height - 20;
 
         if (mouseX >= cx - 160 && mouseX <= cx + 160 && mouseY >= listTop && mouseY <= listBottom) {
             int maxRows = (listBottom - listTop - 10) / 14;
