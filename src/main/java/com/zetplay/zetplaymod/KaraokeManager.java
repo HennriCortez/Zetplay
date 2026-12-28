@@ -51,6 +51,16 @@ public class KaraokeManager {
     }
 
     private static volatile boolean active = false;
+    private static volatile boolean keepBackingVocals = false;
+
+    public static boolean isKeepBackingVocals() {
+        return keepBackingVocals;
+    }
+
+    public static boolean toggleBackingVocals() {
+        keepBackingVocals = !keepBackingVocals;
+        return keepBackingVocals;
+    }
     private static volatile KaraokeEntry currentEntry = null;
     private static final Queue<KaraokeEntry> karaokeQueue = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private static final Set<UUID> singers = ConcurrentHashMap.newKeySet();

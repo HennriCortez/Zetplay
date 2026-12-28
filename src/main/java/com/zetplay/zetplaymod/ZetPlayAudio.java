@@ -93,9 +93,12 @@ public class ZetPlayAudio {
         if (sepCmd == null) return null;
         try {
             Path outDir = inputWav.getParent();
+            String model = KaraokeManager.isKeepBackingVocals()
+                    ? "UVR_MDXNET_KARA_2.onnx"
+                    : "UVR-MDX-NET-Inst_HQ_3.onnx";
             Process p = BinaryManager.withPath(new ProcessBuilder(
                     sepCmd,
-                    "-m", "UVR_MDXNET_KARA_2.onnx",
+                    "-m", model,
                     "--single_stem", "Instrumental",
                     "--output_format", "WAV",
                     "--output_dir", outDir.toAbsolutePath().toString(),

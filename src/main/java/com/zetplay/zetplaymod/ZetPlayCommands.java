@@ -194,6 +194,15 @@ public class ZetPlayCommands {
                         return 1;
                     })
                 )
+                .then(Commands.literal("backing")
+                    .executes(context -> {
+                        boolean keep = KaraokeManager.toggleBackingVocals();
+                        context.getSource().sendSuccess(() -> Component.literal(keep
+                                ? "§a[ZetPlay] Karaoke will keep backing vocals & harmonies (KARA_2)."
+                                : "§e[ZetPlay] Karaoke will remove all vocals (Inst_HQ_3)."), false);
+                        return 1;
+                    })
+                )
                 .then(Commands.literal("stop")
                     .executes(context -> {
                         KaraokeManager.stopSession();

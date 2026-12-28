@@ -168,6 +168,7 @@ public class ZetPlayNetwork {
             case "SEEK_LYRIC" -> KaraokeManager.seekToLine(arg);
             case "SHIFT_LYRIC" -> KaraokeManager.shiftLyrics(arg / 1000.0);
             case "TOGGLE_LYRICS" -> KaraokeManager.toggleLyrics(sender.getUUID());
+            case "TOGGLE_BACKING" -> KaraokeManager.toggleBackingVocals();
             case "SEEK_TRACK" -> {
                 if (plugin != null) plugin.playQueue.requestSeek(arg);
             }
