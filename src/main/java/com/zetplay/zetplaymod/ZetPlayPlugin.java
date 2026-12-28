@@ -52,9 +52,19 @@ public class ZetPlayPlugin implements VoicechatPlugin {
     private Thread playThread;
     private volatile boolean running = false;
     private volatile boolean isDownloading = false;
+    private volatile String activeTrackTitle = "";
 
     public boolean isDownloading() {
         return isDownloading;
+    }
+
+    public static void updateStatus(String status) {
+        if (INSTANCE == null) return;
+        net.minecraft.server.MinecraftServer srv = ZetPlayCommands.getServer();
+        if (srv != null) {
+            ZetPlayNetwork.broadcastState(srv, "§e[" + status + "] §f" + INSTANCE.activeTrackTitle,
+                    false, 0, 0, java.util.Collections.emptyList());
+        }
     }
 
     // AUDIORECOGNIZER
@@ -233,6 +243,7 @@ private void startSendThread() {
             }
 
             playQueue.setCurrent(track);
+            activeTrackTitle = track.title();
             playQueue.clearSkip();
             playQueue.clearStop();
             ZetPlayMod.LOGGER.info("[ZetPlay] Now playing: {}", track.title());

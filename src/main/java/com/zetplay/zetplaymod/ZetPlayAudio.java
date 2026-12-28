@@ -49,14 +49,24 @@ public class ZetPlayAudio {
 
         Process ytdlp = BinaryManager.withPath(new ProcessBuilder(
             BinaryManager.getYtDlp(),
+            "--newline",
             "--no-playlist",
             "-x",
             "--audio-format", "wav",
             "-o", outputTemplate.toString(),
             "ytsearch1:" + query
-        )).redirectOutput(ProcessBuilder.Redirect.DISCARD)
-         .redirectError(ProcessBuilder.Redirect.DISCARD)
-         .start();
+        )).redirectErrorStream(true).start();
+
+        try (var br = new java.io.BufferedReader(new java.io.InputStreamReader(ytdlp.getInputStream()))) {
+            String line;
+            var pctPattern = java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?)%");
+            while ((line = br.readLine()) != null) {
+                var m = pctPattern.matcher(line);
+                if (m.find()) {
+                    ZetPlayPlugin.updateStatus("Downloading " + m.group(1) + "%");
+                }
+            }
+        }
 
         boolean finished = ytdlp.waitFor(ZetPlayConfig.get().downloadTimeoutSeconds, TimeUnit.SECONDS);
         if (!finished) {
@@ -89,9 +99,19 @@ public class ZetPlayAudio {
                     "--output_format", "WAV",
                     "--output_dir", outDir.toAbsolutePath().toString(),
                     inputWav.toAbsolutePath().toString()
-            )).redirectOutput(ProcessBuilder.Redirect.DISCARD)
-              .redirectError(ProcessBuilder.Redirect.DISCARD)
+            )).redirectErrorStream(true)
               .start();
+
+            try (var br = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
+                String line;
+                var pctPattern = java.util.regex.Pattern.compile("(\\d+)%");
+                while ((line = br.readLine()) != null) {
+                    var m = pctPattern.matcher(line);
+                    if (m.find()) {
+                        ZetPlayPlugin.updateStatus("Removing Vocals " + m.group(1) + "%");
+                    }
+                }
+            }
 
             if (!p.waitFor(180, TimeUnit.SECONDS) || p.exitValue() != 0) {
                 p.destroyForcibly();
