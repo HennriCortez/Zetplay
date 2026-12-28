@@ -42,7 +42,7 @@ public class BinaryManager {
         }, r -> {
             Thread t = new Thread(r, "zetplay-binary-setup");
             t.setDaemon(true);
-            return t;
+            t.start();
         });
     }
 
