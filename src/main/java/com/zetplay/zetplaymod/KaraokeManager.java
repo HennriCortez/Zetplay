@@ -327,6 +327,7 @@ public class KaraokeManager {
                 String cleanQuery = query.replace('-', ' ').replace('_', ' ')
                         .replaceAll("(?i)\\b(karaoke|instrumental|off\\s*vocal|no\\s*vocals?|lyrics?|lyric\\s*video|minus\\s*one)\\b", "")
                         .replaceAll("\\s+", " ").trim();
+                ZetPlayMod.LOGGER.info("[ZetPlay/Karaoke] Fetching lyrics for '{}'...", cleanQuery);
                 String encoded = URLEncoder.encode(cleanQuery, StandardCharsets.UTF_8);
                 HttpClient client = HttpClient.newBuilder()
                         .connectTimeout(Duration.ofSeconds(10))
