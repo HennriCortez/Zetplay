@@ -39,6 +39,7 @@ public class KaraokeManager {
 
     private static volatile List<LyricLine> currentLyrics = Collections.emptyList();
     private static volatile long songStartMs = 0;
+    private static volatile long lyricShiftMs = 0;
     private static volatile boolean songStarted = false;
     private static int lyricTickCounter = 0;
     private static final Pattern LRC_PATTERN = Pattern.compile("\\[(\\d{2}):(\\d{2})\\.(\\d{2,3})](.*)");
@@ -121,6 +122,14 @@ public class KaraokeManager {
         return false; // now hidden
     }
 
+    public static void shiftLyrics(double seconds) {
+        lyricShiftMs += Math.round(seconds * 1000.0);
+    }
+
+    public static long getLyricShiftMs() {
+        return lyricShiftMs;
+    }
+
     public static void setOffset(UUID uuid, int offsetMs) {
         int clamped = Math.max(0, Math.min(600, offsetMs));
         calibratedOffsets.put(uuid, clamped);
@@ -170,6 +179,7 @@ public class KaraokeManager {
         recomputeMaxOffset();
         songStarted = false;
         songStartMs = System.currentTimeMillis();
+        lyricShiftMs = 0;
         lyricTickCounter = 0;
         active = true;
     }
@@ -386,7 +396,7 @@ public class KaraokeManager {
         List<LyricLine> lyrics = currentLyrics;
         if (lyrics.isEmpty()) return;
 
-        long elapsed = System.currentTimeMillis() - songStartMs;
+        long elapsed = (System.currentTimeMillis() - songStartMs) + lyricShiftMs;
         String singerLine = formatLyricAt(lyrics, elapsed);
         String audienceLine = formatLyricAt(lyrics, Math.max(0, elapsed - maxOffsetMs));
 

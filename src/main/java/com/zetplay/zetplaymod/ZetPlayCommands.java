@@ -1,6 +1,7 @@
 package com.zetplay.zetplaymod;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -99,6 +100,16 @@ public class ZetPlayCommands {
                                 : "§e[ZetPlay] Karaoke lyrics hidden."));
                         return 1;
                     })
+                )
+                .then(Commands.literal("lyricshift")
+                    .then(Commands.argument("seconds", DoubleArgumentType.doubleArg(-60.0, 60.0))
+                        .executes(context -> {
+                            double sec = DoubleArgumentType.getDouble(context, "seconds");
+                            KaraokeManager.shiftLyrics(sec);
+                            context.getSource().sendSuccess(() -> Component.literal("§a[ZetPlay] Shifted lyrics by " + sec + "s (total: " + (KaraokeManager.getLyricShiftMs() / 1000.0) + "s)."), false);
+                            return 1;
+                        })
+                    )
                 )
                 .then(Commands.literal("resetoffset")
                     .executes(context -> {
