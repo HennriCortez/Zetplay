@@ -180,29 +180,58 @@ public class ZetPlayNetwork {
             List<String> urls = new ArrayList<>();
             List<String> durations = new ArrayList<>();
             try {
-                Process p = BinaryManager.withPath(new ProcessBuilder(
-                        BinaryManager.getYtDlp(),
-                        "--flat-playlist",
-                        "--dump-json",
-                        "ytsearch5:" + query
-                )).redirectErrorStream(false).start();
+                // Fast YouTube InnerTube search (~150-300ms)
+                var body = new com.google.gson.JsonObject();
+                var ctx = new com.google.gson.JsonObject();
+                var clientObj = new com.google.gson.JsonObject();
+                clientObj.addProperty("clientName", "WEB");
+                clientObj.addProperty("clientVersion", "2.20240101.00.00");
+                ctx.add("client", clientObj);
+                body.add("context", ctx);
+                body.addProperty("query", query);
 
-                try (var br = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
-                    String line;
-                    while ((line = br.readLine()) != null) {
-                        var obj = com.google.gson.JsonParser.parseString(line).getAsJsonObject();
-                        String title = obj.has("title") && !obj.get("title").isJsonNull() ? obj.get("title").getAsString() : query;
-                        String id = obj.has("id") && !obj.get("id").isJsonNull() ? obj.get("id").getAsString() : "";
-                        String thumbUrl = !id.isEmpty() ? "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg" : "";
-                        String dur = obj.has("duration_string") && !obj.get("duration_string").isJsonNull() ? obj.get("duration_string").getAsString() : "";
-                        titles.add(title);
-                        urls.add(thumbUrl);
-                        durations.add(dur);
-                    }
+                var http = java.net.http.HttpClient.newBuilder()
+                        .connectTimeout(java.time.Duration.ofSeconds(5)).build();
+                var req = java.net.http.HttpRequest.newBuilder(
+                                java.net.URI.create("https://www.youtube.com/youtubei/v1/search?prettyPrint=false"))
+                        .header("Content-Type", "application/json")
+                        .timeout(java.time.Duration.ofSeconds(5))
+                        .POST(java.net.http.HttpRequest.BodyPublishers.ofString(body.toString()))
+                        .build();
+                var resp = http.send(req, java.net.http.HttpResponse.BodyHandlers.ofString());
+                if (resp.statusCode() == 200) {
+                    extractInnerTubeVideos(com.google.gson.JsonParser.parseString(resp.body()), titles, urls, durations, 5);
                 }
-                p.waitFor();
             } catch (Exception e) {
-                ZetPlayMod.LOGGER.warn("[ZetPlay] Search failed for '{}': {}", query, e.getMessage());
+                ZetPlayMod.LOGGER.warn("[ZetPlay] Fast search failed, falling back to yt-dlp: {}", e.getMessage());
+            }
+
+            if (titles.isEmpty()) {
+                try {
+                    Process p = BinaryManager.withPath(new ProcessBuilder(
+                            BinaryManager.getYtDlp(),
+                            "--flat-playlist",
+                            "--dump-json",
+                            "ytsearch5:" + query
+                    )).redirectErrorStream(false).start();
+
+                    try (var br = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
+                        String line;
+                        while ((line = br.readLine()) != null) {
+                            var obj = com.google.gson.JsonParser.parseString(line).getAsJsonObject();
+                            String title = obj.has("title") && !obj.get("title").isJsonNull() ? obj.get("title").getAsString() : query;
+                            String id = obj.has("id") && !obj.get("id").isJsonNull() ? obj.get("id").getAsString() : "";
+                            String thumbUrl = !id.isEmpty() ? "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg" : "";
+                            String dur = obj.has("duration_string") && !obj.get("duration_string").isJsonNull() ? obj.get("duration_string").getAsString() : "";
+                            titles.add(title);
+                            urls.add(thumbUrl);
+                            durations.add(dur);
+                        }
+                    }
+                    p.waitFor();
+                } catch (Exception e) {
+                    ZetPlayMod.LOGGER.warn("[ZetPlay] Search failed for '{}': {}", query, e.getMessage());
+                }
             }
             if (ServerPlayNetworking.canSend(sender, SearchResultsPayload.TYPE)) {
                 ServerPlayNetworking.send(sender, new SearchResultsPayload(titles, urls, durations));
@@ -210,6 +239,42 @@ public class ZetPlayNetwork {
         }, "zetplay-search");
         t.setDaemon(true);
         t.start();
+    }
+
+    private static void extractInnerTubeVideos(com.google.gson.JsonElement el, List<String> titles,
+                                               List<String> urls, List<String> durations, int limit) {
+        if (titles.size() >= limit || el == null || el.isJsonNull()) return;
+        if (el.isJsonObject()) {
+            var obj = el.getAsJsonObject();
+            if (obj.has("videoRenderer")) {
+                var vr = obj.getAsJsonObject("videoRenderer");
+                String id = vr.has("videoId") ? vr.get("videoId").getAsString() : "";
+                String title = "";
+                if (vr.has("title") && vr.getAsJsonObject("title").has("runs")) {
+                    var runs = vr.getAsJsonObject("title").getAsJsonArray("runs");
+                    if (!runs.isEmpty()) title = runs.get(0).getAsJsonObject().get("text").getAsString();
+                }
+                String dur = "";
+                if (vr.has("lengthText") && vr.getAsJsonObject("lengthText").has("simpleText")) {
+                    dur = vr.getAsJsonObject("lengthText").get("simpleText").getAsString();
+                }
+                if (!id.isEmpty() && !title.isEmpty()) {
+                    titles.add(title);
+                    urls.add("https://i.ytimg.com/vi/" + id + "/mqdefault.jpg");
+                    durations.add(dur);
+                }
+                return;
+            }
+            for (var entry : obj.entrySet()) {
+                extractInnerTubeVideos(entry.getValue(), titles, urls, durations, limit);
+                if (titles.size() >= limit) return;
+            }
+        } else if (el.isJsonArray()) {
+            for (var child : el.getAsJsonArray()) {
+                extractInnerTubeVideos(child, titles, urls, durations, limit);
+                if (titles.size() >= limit) return;
+            }
+        }
     }
 
     public static void broadcastState(MinecraftServer server, String title, boolean paused, long elapsedMs,
