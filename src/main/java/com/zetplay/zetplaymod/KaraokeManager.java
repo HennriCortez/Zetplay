@@ -378,8 +378,8 @@ public class KaraokeManager {
         }
 
         ServerPlayer anySinger = singerPlayersMap.values().stream().findFirst().orElse(null);
-        if (anySinger != null && anySinger.getServer() != null && !audienceLine.isEmpty()) {
-            for (ServerPlayer p : anySinger.getServer().getPlayerList().getPlayers()) {
+        if (anySinger != null && anySinger.level().getServer() != null && !audienceLine.isEmpty()) {
+            for (ServerPlayer p : anySinger.level().getServer().getPlayerList().getPlayers()) {
                 if (!singers.contains(p.getUUID()) && !lyricsHidden.contains(p.getUUID())) {
                     p.sendSystemMessage(Component.literal("§d♪ §f" + audienceLine), true);
                 }
