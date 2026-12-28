@@ -95,6 +95,7 @@ public class ZetPlayAudio {
             Path outDir = inputWav.getParent();
             Process p = BinaryManager.withPath(new ProcessBuilder(
                     sepCmd,
+                    "-m", "UVR_MDXNET_KARA_2.onnx",
                     "--single_stem", "Instrumental",
                     "--output_format", "WAV",
                     "--output_dir", outDir.toAbsolutePath().toString(),
