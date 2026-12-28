@@ -76,6 +76,16 @@ public class ZetPlayCommands {
                             : "§e[ZetPlay] Lyrics hidden."));
                     return 1;
                 })
+                .then(Commands.literal("sync")
+                    .executes(context -> {
+                        if (KaraokeManager.syncLyricsToFirstLine()) {
+                            context.getSource().sendSuccess(() -> Component.literal("§a[ZetPlay] Lyrics synced to first line!"), false);
+                        } else {
+                            context.getSource().sendFailure(Component.literal("§c[ZetPlay] No lyrics loaded to sync."));
+                        }
+                        return 1;
+                    })
+                )
                 .then(Commands.literal("shift")
                     .then(Commands.argument("seconds", DoubleArgumentType.doubleArg(-60.0, 60.0))
                         .executes(context -> {

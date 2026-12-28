@@ -130,6 +130,13 @@ public class KaraokeManager {
         return lyricShiftMs;
     }
 
+    public static boolean syncLyricsToFirstLine() {
+        if (currentLyrics.isEmpty()) return false;
+        long nowElapsed = System.currentTimeMillis() - songStartMs;
+        lyricShiftMs = currentLyrics.get(0).timeMs() - nowElapsed;
+        return true;
+    }
+
     public static void setOffset(UUID uuid, int offsetMs) {
         int clamped = Math.max(0, Math.min(600, offsetMs));
         calibratedOffsets.put(uuid, clamped);
@@ -395,6 +402,11 @@ public class KaraokeManager {
                         if (!lrc.isBlank()) {
                             currentLyrics = parseLrc(lrc);
                             ZetPlayMod.LOGGER.info("[ZetPlay/Karaoke] Loaded {} synced lyric lines for '{}'.", currentLyrics.size(), query);
+                            Component syncBtn = Component.literal("§d[ZetPlay] §a§l[Sync Lyrics Now]")
+                                    .withStyle(s -> s.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/lyrics sync")));
+                            for (ServerPlayer p : singerPlayersMap.values()) {
+                                p.sendSystemMessage(syncBtn, false);
+                            }
                             return;
                         }
                     }
