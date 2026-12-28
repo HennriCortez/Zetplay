@@ -26,6 +26,13 @@ jobs:
       - name: Build with Gradle
         run: ./gradlew build
 
+      - name: Inspect Minecraft.class Screen methods (debug)
+        if: always()
+        run: |
+          JAR=$(find ~/.gradle/caches -name "*minecraft*26.3*.jar" | head -n 1)
+          echo "Found jar: $JAR"
+          javap -cp "$JAR" net.minecraft.client.Minecraft | grep -i "Screen" || true
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
