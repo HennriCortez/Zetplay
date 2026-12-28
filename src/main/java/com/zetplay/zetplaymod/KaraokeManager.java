@@ -22,7 +22,15 @@ public class KaraokeManager {
     private static final Map<UUID, Integer> calibratedOffsets = new ConcurrentHashMap<>();
     private static final Map<UUID, CalibrationSession> calibrations = new ConcurrentHashMap<>();
 
+    public record KaraokeEntry(String query, List<ServerPlayer> singers) {
+        public String singerNames() {
+            return singers.stream().map(p -> p.getName().getString()).reduce((a, b) -> a + " & " + b).orElse("Unknown");
+        }
+    }
+
     private static volatile boolean active = false;
+    private static volatile KaraokeEntry currentEntry = null;
+    private static final Queue<KaraokeEntry> karaokeQueue = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private static final Set<UUID> singers = ConcurrentHashMap.newKeySet();
     private static final Map<UUID, ServerPlayer> singerPlayersMap = new ConcurrentHashMap<>();
     private static final Map<UUID, OpusDecoder> decoders = new ConcurrentHashMap<>();
@@ -43,7 +51,39 @@ public class KaraokeManager {
         }
     }
 
-    public static boolean isActive() {
+    public static KaraokeEntry getCurrentEntry() {
+        return currentEntry;
+    }
+
+    public static List<KaraokeEntry> getQueue() {
+        return new ArrayList<>(karaokeQueue);
+    }
+
+    /**
+     * Starts immediately if idle, or queues the karaoke entry if one is already active.
+     * Returns true if started immediately, false if queued.
+     */
+    public static boolean enqueueOrStart(VoicechatServerApi serverApi, String query, List<ServerPlayer> singerPlayers) {
+        KaraokeEntry entry = new KaraokeEntry(query, List.copyOf(singerPlayers));
+        if (!active && currentEntry == null) {
+            currentEntry = entry;
+            startSession(serverApi, singerPlayers);
+            return true;
+        }
+        karaokeQueue.offer(entry);
+        return false;
+    }
+
+    public static KaraokeEntry pollNext(VoicechatServerApi serverApi) {
+        KaraokeEntry next = karaokeQueue.poll();
+        if (next != null) {
+            currentEntry = next;
+            startSession(serverApi, next.singers());
+            return next;
+        }
+        stopSession();
+        return null;
+    }
         return active;
     }
 
@@ -76,6 +116,10 @@ public class KaraokeManager {
         return 140;
     }
 
+    public static boolean isActive() {
+        return active;
+    }
+
     public static void startSession(VoicechatServerApi serverApi, List<ServerPlayer> singerPlayers) {
         stopSession();
         for (ServerPlayer p : singerPlayers) {
@@ -99,6 +143,8 @@ public class KaraokeManager {
 
     public static void stopSession() {
         active = false;
+        currentEntry = null;
+        karaokeQueue.clear();
         if (mainChannel != null && ZetPlayPlugin.INSTANCE != null && ZetPlayPlugin.INSTANCE.getServerApi() != null) {
             VoicechatServerApi api = ZetPlayPlugin.INSTANCE.getServerApi();
             for (UUID id : singers) {

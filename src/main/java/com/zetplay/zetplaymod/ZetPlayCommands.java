@@ -98,6 +98,40 @@ public class ZetPlayCommands {
                         return 1;
                     })
                 )
+                .then(Commands.literal("queue")
+                    .executes(context -> {
+                        KaraokeManager.KaraokeEntry current = KaraokeManager.getCurrentEntry();
+                        List<KaraokeManager.KaraokeEntry> q = KaraokeManager.getQueue();
+                        if (current == null && q.isEmpty()) {
+                            context.getSource().sendSuccess(() -> Component.literal("§7[ZetPlay] Karaoke queue is empty."), false);
+                            return 1;
+                        }
+                        if (current != null) {
+                            context.getSource().sendSuccess(() -> Component.literal("§d[Karaoke Now] §f" + current.query() + " §7(Singers: §e" + current.singerNames() + "§7)"), false);
+                        }
+                        for (int i = 0; i < q.size(); i++) {
+                            KaraokeManager.KaraokeEntry e = q.get(i);
+                            int idx = i + 1;
+                            context.getSource().sendSuccess(() -> Component.literal("§7#" + idx + ": §f" + e.query() + " §7(Singers: §e" + e.singerNames() + "§7)"), false);
+                        }
+                        return 1;
+                    })
+                )
+                .then(Commands.literal("skip")
+                    .executes(context -> {
+                        ZetPlayPlugin plugin = ZetPlayPlugin.INSTANCE;
+                        if (plugin == null || plugin.getServerApi() == null) return 0;
+                        plugin.playQueue.requestSkip();
+                        KaraokeManager.KaraokeEntry next = KaraokeManager.pollNext(plugin.getServerApi());
+                        if (next != null) {
+                            context.getSource().sendSuccess(() -> Component.literal("§d[ZetPlay] Skipping to next karaoke: §f" + next.query() + " §7(" + next.singerNames() + ")"), false);
+                            handlePlay(next.singers().get(0), next.query());
+                        } else {
+                            context.getSource().sendSuccess(() -> Component.literal("§e[ZetPlay] Karaoke queue finished."), false);
+                        }
+                        return 1;
+                    })
+                )
                 .then(Commands.literal("stop")
                     .executes(context -> {
                         KaraokeManager.stopSession();
@@ -115,9 +149,14 @@ public class ZetPlayCommands {
                                 player.sendSystemMessage(Component.literal("§c[ZetPlay] Voice chat not ready."));
                                 return 0;
                             }
-                            KaraokeManager.startSession(plugin.getServerApi(), List.of(player));
-                            player.sendSystemMessage(Component.literal("§d[ZetPlay] Karaoke started! Sing along (offset: " + KaraokeManager.getOffset(player.getUUID()) + "ms)."));
-                            handlePlay(player, query);
+                            boolean started = KaraokeManager.enqueueOrStart(plugin.getServerApi(), query, List.of(player));
+                            if (started) {
+                                player.sendSystemMessage(Component.literal("§d[ZetPlay] Karaoke started! Sing along (offset: " + KaraokeManager.getOffset(player.getUUID()) + "ms)."));
+                                handlePlay(player, query);
+                            } else {
+                                int pos = KaraokeManager.getQueue().size();
+                                player.sendSystemMessage(Component.literal("§d[ZetPlay] Added to karaoke queue (#" + pos + "): §f" + query));
+                            }
                             return 1;
                         })
                     )
@@ -134,10 +173,16 @@ public class ZetPlayCommands {
                                     player.sendSystemMessage(Component.literal("§c[ZetPlay] Voice chat not ready."));
                                     return 0;
                                 }
-                                KaraokeManager.startSession(plugin.getServerApi(), List.of(player, partner));
-                                player.sendSystemMessage(Component.literal("§d[ZetPlay] Duet karaoke started with " + partner.getName().getString() + "!"));
-                                partner.sendSystemMessage(Component.literal("§d[ZetPlay] Duet karaoke started with " + player.getName().getString() + "!"));
-                                handlePlay(player, query);
+                                boolean started = KaraokeManager.enqueueOrStart(plugin.getServerApi(), query, List.of(player, partner));
+                                if (started) {
+                                    player.sendSystemMessage(Component.literal("§d[ZetPlay] Duet karaoke started with " + partner.getName().getString() + "!"));
+                                    partner.sendSystemMessage(Component.literal("§d[ZetPlay] Duet karaoke started with " + player.getName().getString() + "!"));
+                                    handlePlay(player, query);
+                                } else {
+                                    int pos = KaraokeManager.getQueue().size();
+                                    player.sendSystemMessage(Component.literal("§d[ZetPlay] Duet added to karaoke queue (#" + pos + "): §f" + query));
+                                    partner.sendSystemMessage(Component.literal("§d[ZetPlay] Duet added to karaoke queue (#" + pos + ") with " + player.getName().getString() + ": §f" + query));
+                                }
                                 return 1;
                             })
                         )
