@@ -1,7 +1,9 @@
 package com.zetplay.zetplaymod;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -59,6 +61,79 @@ public class ZetPlayCommands {
                         handlePlay(player, query);
                         return 1;
                     })
+                )
+        );
+
+        // ── /karaoke ──────────────────────────────────────────────────────────
+        dispatcher.register(
+            Commands.literal("karaoke")
+                .then(Commands.literal("calibrate")
+                    .executes(context -> {
+                        ServerPlayer player = context.getSource().getPlayerOrException();
+                        ZetPlayPlugin plugin = ZetPlayPlugin.INSTANCE;
+                        if (plugin == null || plugin.getChannel() == null || plugin.getEncoder() == null) {
+                            player.sendSystemMessage(Component.literal("§c[ZetPlay] Voice chat not ready."));
+                            return 0;
+                        }
+                        KaraokeManager.startCalibration(player, plugin.getChannel(), plugin.getEncoder());
+                        return 1;
+                    })
+                )
+                .then(Commands.literal("offset")
+                    .then(Commands.argument("ms", IntegerArgumentType.integer(0, 600))
+                        .executes(context -> {
+                            ServerPlayer player = context.getSource().getPlayerOrException();
+                            int ms = IntegerArgumentType.getInteger(context, "ms");
+                            KaraokeManager.setOffset(player.getUuid(), ms);
+                            player.sendSystemMessage(Component.literal("§a[ZetPlay] Karaoke offset set to " + ms + "ms."));
+                            return 1;
+                        })
+                    )
+                )
+                .then(Commands.literal("stop")
+                    .executes(context -> {
+                        KaraokeManager.stopSession();
+                        context.getSource().sendSuccess(() -> Component.literal("§e[ZetPlay] Karaoke mode stopped."), false);
+                        return 1;
+                    })
+                )
+                .then(Commands.literal("start")
+                    .then(Commands.argument("song-title", StringArgumentType.greedyString())
+                        .executes(context -> {
+                            ServerPlayer player = context.getSource().getPlayerOrException();
+                            String query = StringArgumentType.getString(context, "song-title");
+                            ZetPlayPlugin plugin = ZetPlayPlugin.INSTANCE;
+                            if (plugin == null || plugin.getServerApi() == null) {
+                                player.sendSystemMessage(Component.literal("§c[ZetPlay] Voice chat not ready."));
+                                return 0;
+                            }
+                            KaraokeManager.startSession(plugin.getServerApi(), List.of(player));
+                            player.sendSystemMessage(Component.literal("§d[ZetPlay] Karaoke started! Sing along (offset: " + KaraokeManager.getOffset(player.getUuid()) + "ms)."));
+                            handlePlay(player, query);
+                            return 1;
+                        })
+                    )
+                )
+                .then(Commands.literal("duet")
+                    .then(Commands.argument("partner", EntityArgument.player())
+                        .then(Commands.argument("song-title", StringArgumentType.greedyString())
+                            .executes(context -> {
+                                ServerPlayer player = context.getSource().getPlayerOrException();
+                                ServerPlayer partner = EntityArgument.getPlayer(context, "partner");
+                                String query = StringArgumentType.getString(context, "song-title");
+                                ZetPlayPlugin plugin = ZetPlayPlugin.INSTANCE;
+                                if (plugin == null || plugin.getServerApi() == null) {
+                                    player.sendSystemMessage(Component.literal("§c[ZetPlay] Voice chat not ready."));
+                                    return 0;
+                                }
+                                KaraokeManager.startSession(plugin.getServerApi(), List.of(player, partner));
+                                player.sendSystemMessage(Component.literal("§d[ZetPlay] Duet karaoke started with " + partner.getName().getString() + "!"));
+                                partner.sendSystemMessage(Component.literal("§d[ZetPlay] Duet karaoke started with " + player.getName().getString() + "!"));
+                                handlePlay(player, query);
+                                return 1;
+                            })
+                        )
+                    )
                 )
         );
 

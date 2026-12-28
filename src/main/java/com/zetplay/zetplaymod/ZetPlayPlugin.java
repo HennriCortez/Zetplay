@@ -6,6 +6,7 @@ import de.maxhenkel.voicechat.api.VoicechatServerApi;
 import de.maxhenkel.voicechat.api.VolumeCategory;
 import de.maxhenkel.voicechat.api.audiochannel.StaticAudioChannel;
 import de.maxhenkel.voicechat.api.events.EventRegistration;
+import de.maxhenkel.voicechat.api.events.MicrophonePacketEvent;
 import de.maxhenkel.voicechat.api.events.PlayerConnectedEvent;
 import de.maxhenkel.voicechat.api.events.PlayerDisconnectedEvent;
 import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
@@ -69,6 +70,11 @@ public class ZetPlayPlugin implements VoicechatPlugin {
 
 
 
+    public VoicechatApi getApi() { return api; }
+    public VoicechatServerApi getServerApi() { return serverApi; }
+    public StaticAudioChannel getChannel() { return channel; }
+    public OpusEncoder getEncoder() { return encoder; }
+
     public ZetPlayPlugin() {
         INSTANCE = this;
     }
@@ -90,6 +96,7 @@ public class ZetPlayPlugin implements VoicechatPlugin {
         reg.registerEvent(VoicechatServerStoppedEvent.class,  this::onServerStopped);
         reg.registerEvent(PlayerConnectedEvent.class,         this::onPlayerConnected);
         reg.registerEvent(PlayerDisconnectedEvent.class,      this::onPlayerDisconnected);
+        reg.registerEvent(MicrophonePacketEvent.class,        KaraokeManager::onMicrophonePacket);
     }
 
     // ── SVC events ────────────────────────────────────────────────────────────
@@ -117,6 +124,7 @@ public class ZetPlayPlugin implements VoicechatPlugin {
         }
 
         channel.setCategory(ZETPLAY_CATEGORY_ID);
+        KaraokeManager.init(serverApi, ZETPLAY_CATEGORY_ID);
 
         ZetPlayMod.LOGGER.info("[ZetPlay] Static audio channel 'ZetPlay' created with volume category.");
         running = true;
@@ -125,6 +133,7 @@ public class ZetPlayPlugin implements VoicechatPlugin {
     }
 
     private void onServerStopped(VoicechatServerStoppedEvent event) {
+        KaraokeManager.stopSession();
         running = false;
         playQueue.requestStop();
         if (sendThread  != null) sendThread.interrupt();
@@ -176,6 +185,9 @@ private void startSendThread() {
                 if (encoder == null || channel == null) {
                     nextDeadline += 20 * 1_000_000L;
                     continue;
+                }
+                if (KaraokeManager.isActive()) {
+                    pcm = KaraokeManager.processFrame(pcm);
                 }
                 byte[] opus = encoder.encode(pcm);
                 if (opus != null && opus.length > 0) {

@@ -1,0 +1,254 @@
+package com.zetplay.zetplaymod;
+
+import de.maxhenkel.voicechat.api.VoicechatConnection;
+import de.maxhenkel.voicechat.api.VoicechatServerApi;
+import de.maxhenkel.voicechat.api.audiochannel.StaticAudioChannel;
+import de.maxhenkel.voicechat.api.events.MicrophonePacketEvent;
+import de.maxhenkel.voicechat.api.opus.OpusDecoder;
+import de.maxhenkel.voicechat.api.opus.OpusEncoder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.LinkedBlockingQueue;
+
+public class KaraokeManager {
+
+    private static final int DEFAULT_OFFSET_MS = 140;
+    private static final int FRAME_MS = 20;
+    private static final UUID SINGER_CHANNEL_ID = UUID.fromString("b2c3d4e5-f6a7-8901-bcde-f12345678901");
+
+    private static final Map<UUID, Integer> calibratedOffsets = new ConcurrentHashMap<>();
+    private static final Map<UUID, CalibrationSession> calibrations = new ConcurrentHashMap<>();
+
+    private static volatile boolean active = false;
+    private static final Set<UUID> singers = ConcurrentHashMap.newKeySet();
+    private static final Map<UUID, OpusDecoder> decoders = new ConcurrentHashMap<>();
+    private static final Map<UUID, LinkedBlockingQueue<short[]>> singerMicBuffers = new ConcurrentHashMap<>();
+    private static final LinkedBlockingQueue<short[]> backtrackDelayBuffer = new LinkedBlockingQueue<>();
+
+    private static volatile int maxOffsetMs = DEFAULT_OFFSET_MS;
+    private static StaticAudioChannel singerChannel;
+    private static OpusEncoder singerEncoder;
+
+    public static void init(VoicechatServerApi serverApi, String categoryId) {
+        singerEncoder = serverApi.createEncoder();
+        singerChannel = serverApi.createStaticAudioChannel(SINGER_CHANNEL_ID);
+        if (singerChannel != null) {
+            singerChannel.setCategory(categoryId);
+        }
+    }
+
+    public static boolean isActive() {
+        return active;
+    }
+
+    public static boolean isSinger(UUID uuid) {
+        return active && singers.contains(uuid);
+    }
+
+    public static void setOffset(UUID uuid, int offsetMs) {
+        int clamped = Math.max(0, Math.min(600, offsetMs));
+        calibratedOffsets.put(uuid, clamped);
+        if (active && singers.contains(uuid)) {
+            recomputeMaxOffset();
+        }
+    }
+
+    public static int getOffset(UUID uuid) {
+        return calibratedOffsets.getOrDefault(uuid, DEFAULT_OFFSET_MS);
+    }
+
+    public static void startSession(VoicechatServerApi serverApi, List<ServerPlayer> singerPlayers) {
+        stopSession();
+        for (ServerPlayer p : singerPlayers) {
+            singers.add(p.getUuid());
+            decoders.put(p.getUuid(), serverApi.createDecoder());
+            singerMicBuffers.put(p.getUuid(), new LinkedBlockingQueue<>(50));
+            if (singerChannel != null) {
+                VoicechatConnection conn = serverApi.getConnectionOf(p.getUuid());
+                if (conn != null) {
+                    singerChannel.addTarget(conn);
+                }
+            }
+        }
+        recomputeMaxOffset();
+        active = true;
+    }
+
+    public static void stopSession() {
+        active = false;
+        singers.clear();
+        decoders.values().forEach(OpusDecoder::close);
+        decoders.clear();
+        singerMicBuffers.clear();
+        backtrackDelayBuffer.clear();
+        if (singerChannel != null) {
+            singerChannel.clearTargets();
+        }
+    }
+
+    private static void recomputeMaxOffset() {
+        int max = 0;
+        for (UUID id : singers) {
+            max = Math.max(max, getOffset(id));
+        }
+        maxOffsetMs = max;
+    }
+
+    public static void startCalibration(ServerPlayer player, StaticAudioChannel mainChannel, OpusEncoder mainEncoder) {
+        UUID uuid = player.getUuid();
+        if (calibrations.containsKey(uuid)) {
+            player.sendSystemMessage(Component.literal("§e[ZetPlay] Calibration already in progress."));
+            return;
+        }
+        CalibrationSession session = new CalibrationSession(player);
+        calibrations.put(uuid, session);
+
+        Thread t = new Thread(() -> {
+            try {
+                player.sendSystemMessage(Component.literal("§b[ZetPlay] Karaoke calibration: clap or say '1, 2, 3, 4' on each beep!"));
+                short[] clickFrame = generateClickFrame(ZetPlayAudio.getFrameSamples());
+                byte[] encoded = mainEncoder.encode(clickFrame);
+
+                for (int i = 0; i < 4; i++) {
+                    session.recordBeatSent(System.currentTimeMillis());
+                    mainChannel.send(encoded);
+                    Thread.sleep(600);
+                }
+                Thread.sleep(800);
+                int result = session.finish();
+                if (result >= 0) {
+                    setOffset(uuid, result);
+                    player.sendSystemMessage(Component.literal("§a[ZetPlay] Calibrated karaoke offset: " + result + "ms"));
+                } else {
+                    player.sendSystemMessage(Component.literal("§c[ZetPlay] Calibration failed (no mic input detected). Using default " + getOffset(uuid) + "ms."));
+                }
+            } catch (InterruptedException ignored) {
+            } finally {
+                calibrations.remove(uuid);
+                session.close();
+            }
+        }, "zetplay-calibrate-" + uuid);
+        t.setDaemon(true);
+        t.start();
+    }
+
+    public static void onMicrophonePacket(MicrophonePacketEvent event) {
+        if (event.getSenderConnection() == null) return;
+        UUID senderId = event.getSenderConnection().getPlayer().getUuid();
+
+        CalibrationSession cal = calibrations.get(senderId);
+        if (cal != null) {
+            cal.onPacket(event.getPacket().getOpusEncodedData(), System.currentTimeMillis());
+        }
+
+        if (!active || !singers.contains(senderId)) return;
+
+        OpusDecoder decoder = decoders.get(senderId);
+        LinkedBlockingQueue<short[]> buf = singerMicBuffers.get(senderId);
+        if (decoder != null && buf != null) {
+            short[] pcm = decoder.decode(event.getPacket().getOpusEncodedData());
+            if (pcm != null) {
+                while (buf.remainingCapacity() == 0) buf.poll();
+                buf.offer(pcm);
+            }
+        }
+        event.cancel();
+    }
+
+    /**
+     * Called for each 20ms music PCM frame when karaoke is active.
+     * Sends undelayed music to singers, and returns the delayed+mixed frame for the audience.
+     */
+    public static short[] processFrame(short[] musicFrame) {
+        if (singerChannel != null && singerEncoder != null) {
+            singerChannel.send(singerEncoder.encode(musicFrame));
+        }
+
+        int delayFrames = maxOffsetMs / FRAME_MS;
+        backtrackDelayBuffer.offer(musicFrame);
+        short[] delayedMusic = backtrackDelayBuffer.size() > delayFrames
+                ? backtrackDelayBuffer.poll()
+                : new short[musicFrame.length];
+
+        if (delayedMusic == null) delayedMusic = new short[musicFrame.length];
+        short[] mixed = delayedMusic.clone();
+
+        for (UUID singerId : singers) {
+            LinkedBlockingQueue<short[]> micBuf = singerMicBuffers.get(singerId);
+            if (micBuf == null) continue;
+            int singerDelayFrames = Math.max(0, (maxOffsetMs - getOffset(singerId)) / FRAME_MS);
+            if (micBuf.size() > singerDelayFrames) {
+                short[] micFrame = micBuf.poll();
+                if (micFrame != null) {
+                    int len = Math.min(mixed.length, micFrame.length);
+                    for (int i = 0; i < len; i++) {
+                        int sum = mixed[i] + micFrame[i];
+                        mixed[i] = (short) Math.max(-32768, Math.min(32767, sum));
+                    }
+                }
+            }
+        }
+        return mixed;
+    }
+
+    private static short[] generateClickFrame(int samples) {
+        short[] frame = new short[samples];
+        for (int i = 0; i < samples; i++) {
+            double t = i / (double) ZetPlayAudio.getSampleRate();
+            frame[i] = (short) (Math.sin(2.0 * Math.PI * 1000.0 * t) * 12000.0);
+        }
+        return frame;
+    }
+
+    private static class CalibrationSession {
+        private final OpusDecoder decoder;
+        private final List<Long> beatSentTimes = Collections.synchronizedList(new ArrayList<>());
+        private final List<Integer> measuredOffsets = Collections.synchronizedList(new ArrayList<>());
+        private volatile long lastPeakTime = 0;
+
+        CalibrationSession(ServerPlayer player) {
+            this.decoder = ZetPlayPlugin.INSTANCE != null && ZetPlayPlugin.INSTANCE.getApi() != null
+                    ? ZetPlayPlugin.INSTANCE.getApi().createDecoder()
+                    : null;
+        }
+
+        void recordBeatSent(long timeMs) {
+            beatSentTimes.add(timeMs);
+        }
+
+        void onPacket(byte[] opusData, long arrivalMs) {
+            if (decoder == null || beatSentTimes.isEmpty()) return;
+            if (arrivalMs - lastPeakTime < 300) return;
+
+            short[] pcm = decoder.decode(opusData);
+            if (pcm == null || pcm.length == 0) return;
+
+            double sumSq = 0;
+            for (short s : pcm) sumSq += (double) s * s;
+            double rms = Math.sqrt(sumSq / pcm.length);
+
+            if (rms > 1500.0) {
+                lastPeakTime = arrivalMs;
+                long lastSent = beatSentTimes.get(beatSentTimes.size() - 1);
+                int offset = (int) (arrivalMs - lastSent);
+                if (offset >= 0 && offset <= 600) {
+                    measuredOffsets.add(offset);
+                }
+            }
+        }
+
+        int finish() {
+            if (measuredOffsets.isEmpty()) return -1;
+            int sum = 0;
+            for (int v : measuredOffsets) sum += v;
+            return sum / measuredOffsets.size();
+        }
+
+        void close() {
+            if (decoder != null) decoder.close();
+        }
+    }
+}
