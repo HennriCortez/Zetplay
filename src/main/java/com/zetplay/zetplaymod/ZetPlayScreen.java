@@ -42,20 +42,20 @@ public class ZetPlayScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        this.renderBackground(g, mouseX, mouseY, delta);
-        super.render(g, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        this.extractBackground(g, mouseX, mouseY, delta);
+        super.extractRenderState(g, mouseX, mouseY, delta);
 
         int cx = this.width / 2;
         ZetPlayNetwork.PlayerStatePayload state = ZetPlayClient.latestState;
 
         String title = (state != null && !state.title().isEmpty()) ? state.title() : "Nothing playing";
-        g.drawCenteredString(this.font, "§d♪ ZetPlay §f- " + title, cx, 22, 0xFFFFFF);
+        g.centeredText(this.font, "§d♪ ZetPlay §f- " + title, cx, 22, 0xFFFFFF);
 
         if (state != null) {
             long sec = Math.max(0, state.elapsedMs() / 1000);
             String timeStr = String.format("%d:%02d  (Lyric shift: %.1fs)", sec / 60, sec % 60, state.lyricShiftMs() / 1000.0);
-            g.drawCenteredString(this.font, "§7" + timeStr, cx, 36, 0xAAAAAA);
+            g.centeredText(this.font, "§7" + timeStr, cx, 36, 0xAAAAAA);
 
             // Spotify-style clickable progress bar (assumes 4:00 max or last lyric timestamp)
             long totalSec = 240;
@@ -77,7 +77,7 @@ public class ZetPlayScreen extends Screen {
             List<String> texts = state.lyricTexts();
             List<Long> times = state.lyricTimes();
             if (texts.isEmpty()) {
-                g.drawCenteredString(this.font, "§7No synced lyrics loaded", cx, listTop + 20, 0x888888);
+                g.centeredText(this.font, "§7No synced lyrics loaded", cx, listTop + 20, 0x888888);
             } else {
                 long effectiveMs = state.elapsedMs() + state.lyricShiftMs();
                 int currentIdx = -1;
@@ -92,7 +92,7 @@ public class ZetPlayScreen extends Screen {
                     int y = listTop + 6 + (i - start) * 14;
                     boolean isCurrent = (i == currentIdx);
                     String line = (isCurrent ? "§d▶ §f" : "§7  ") + texts.get(i);
-                    g.drawString(this.font, line, cx - 150, y, isCurrent ? 0xFFFFFF : 0xAAAAAA);
+                    g.text(this.font, line, cx - 150, y, isCurrent ? 0xFFFFFF : 0xAAAAAA);
                 }
             }
         }

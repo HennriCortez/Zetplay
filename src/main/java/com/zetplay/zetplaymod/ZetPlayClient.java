@@ -17,7 +17,6 @@ public class ZetPlayClient implements ClientModInitializer {
     public void onInitializeClient() {
         openGuiKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.zetplay.open_gui",
-                InputConstants.Type.KEYSYM,
                 InputConstants.KEY_Z,
                 KeyMapping.Category.MISC
         ));
