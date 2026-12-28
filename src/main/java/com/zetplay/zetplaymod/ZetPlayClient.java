@@ -19,7 +19,7 @@ public class ZetPlayClient implements ClientModInitializer {
         openGuiKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
                 "key.zetplay.open_gui",
                 InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_M,
+                GLFW.GLFW_KEY_Z,
                 KeyMapping.Category.MISC
         ));
 
