@@ -84,6 +84,8 @@ public class KaraokeManager {
         stopSession();
         return null;
     }
+
+    public static boolean isActive() {
         return active;
     }
 

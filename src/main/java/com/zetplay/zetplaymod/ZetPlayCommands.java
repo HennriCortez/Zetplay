@@ -90,7 +90,7 @@ public class ZetPlayCommands {
                         })
                     )
                 )
-                .then(Commands.literal("reset")
+                .then(Commands.literal("resetoffset")
                     .executes(context -> {
                         ServerPlayer player = context.getSource().getPlayerOrException();
                         KaraokeManager.resetOffset(player.getUUID());
