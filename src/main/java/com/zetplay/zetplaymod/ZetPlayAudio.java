@@ -47,41 +47,45 @@ public class ZetPlayAudio {
         String baseName = "zetplay-" + UUID.randomUUID();
         Path outputTemplate = tmpDir.resolve(baseName + ".%(ext)s");
 
-        Process ytdlp = BinaryManager.withPath(new ProcessBuilder(
-            BinaryManager.getYtDlp(),
-            "--newline",
-            "--no-playlist",
-            "-x",
-            "--audio-format", "wav",
-            "-o", outputTemplate.toString(),
-            "ytsearch1:" + query
-        )).redirectErrorStream(true).start();
+        Path result = tmpDir.resolve(baseName + ".wav");
+        int maxAttempts = 6; // 1 initial + 5 retries
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            Process ytdlp = BinaryManager.withPath(new ProcessBuilder(
+                BinaryManager.getYtDlp(),
+                "--newline",
+                "--no-playlist",
+                "-x",
+                "--audio-format", "wav",
+                "-o", outputTemplate.toString(),
+                "ytsearch1:" + query
+            )).redirectErrorStream(true).start();
 
-        try (var br = new java.io.BufferedReader(new java.io.InputStreamReader(ytdlp.getInputStream()))) {
-            String line;
-            var pctPattern = java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?)%");
-            while ((line = br.readLine()) != null) {
-                var m = pctPattern.matcher(line);
-                if (m.find()) {
-                    ZetPlayPlugin.updateStatus("Downloading " + m.group(1) + "%");
+            try (var br = new java.io.BufferedReader(new java.io.InputStreamReader(ytdlp.getInputStream()))) {
+                String line;
+                var pctPattern = java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?)%");
+                while ((line = br.readLine()) != null) {
+                    var m = pctPattern.matcher(line);
+                    if (m.find()) {
+                        ZetPlayPlugin.updateStatus("Downloading " + m.group(1) + "%");
+                    }
                 }
             }
+
+            boolean finished = ytdlp.waitFor(ZetPlayConfig.get().downloadTimeoutSeconds, TimeUnit.SECONDS);
+            if (!finished) {
+                ytdlp.destroyForcibly();
+                if (attempt == maxAttempts) throw new IOException("yt-dlp timed out downloading: " + query);
+            } else if (ytdlp.exitValue() == 0 && Files.isRegularFile(result)) {
+                return result;
+            } else if (attempt == maxAttempts) {
+                throw new IOException("yt-dlp exited " + ytdlp.exitValue() + " for: " + query);
+            }
+
+            ZetPlayMod.LOGGER.warn("[ZetPlay] yt-dlp attempt {}/{} failed for '{}', retrying in 2.5s...", attempt, maxAttempts, query);
+            Thread.sleep(2500);
         }
 
-        boolean finished = ytdlp.waitFor(ZetPlayConfig.get().downloadTimeoutSeconds, TimeUnit.SECONDS);
-        if (!finished) {
-            ytdlp.destroyForcibly();
-            throw new IOException("yt-dlp timed out downloading: " + query);
-        }
-        if (ytdlp.exitValue() != 0) {
-            throw new IOException("yt-dlp exited " + ytdlp.exitValue() + " for: " + query);
-        }
-
-        Path result = tmpDir.resolve(baseName + ".wav");
-        if (!Files.isRegularFile(result)) {
-            throw new IOException("Downloaded file missing after yt-dlp: " + result);
-        }
-        return result;
+        throw new IOException("Downloaded file missing after yt-dlp: " + result);
     }
 
     /**
