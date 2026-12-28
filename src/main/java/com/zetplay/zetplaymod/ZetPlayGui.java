@@ -50,13 +50,21 @@ public class ZetPlayGui {
             String title = ZetPlayPlugin.INSTANCE != null && ZetPlayPlugin.INSTANCE.playQueue.getCurrent() != null
                     ? ZetPlayPlugin.INSTANCE.playQueue.getCurrent().title()
                     : "Nothing playing";
-            guiInv.setItem(4, namedItem(Items.JUKEBOX, "§d♪ §f" + title));
 
-            // Row 2: Controls
+            long totalSec = 240;
+            // Row 1 (slots 0..8): Clickable progress bar
+            for (int i = 0; i < 9; i++) {
+                long targetSec = (i * totalSec) / 9;
+                String timeLabel = String.format("%d:%02d", targetSec / 60, targetSec % 60);
+                guiInv.setItem(i, namedItem(Items.LIME_STAINED_GLASS_PANE, "§aSeek to " + timeLabel));
+            }
+
+            // Row 2: Controls + Now Playing
             guiInv.setItem(10, namedItem(Items.CLOCK, "§e⏪ -5s Lyrics"));
-            guiInv.setItem(12, namedItem(Items.ARROW, "§a⏮ -10s Track"));
-            guiInv.setItem(13, namedItem(Items.SPECTRAL_ARROW, "§b⏭ Skip"));
-            guiInv.setItem(14, namedItem(Items.BARRIER, "§c⏹ Stop"));
+            guiInv.setItem(12, namedItem(Items.ARROW, "§a⏮ Restart"));
+            guiInv.setItem(13, namedItem(Items.JUKEBOX, "§d♪ §f" + title));
+            guiInv.setItem(14, namedItem(Items.SPECTRAL_ARROW, "§b⏭ Skip"));
+            guiInv.setItem(15, namedItem(Items.BARRIER, "§c⏹ Stop"));
             guiInv.setItem(16, namedItem(Items.CLOCK, "§e⏩ +5s Lyrics"));
 
             // Row 3: Lyrics Sync
@@ -67,6 +75,13 @@ public class ZetPlayGui {
         public void clicked(int slotId, int button, ClickType clickType, Player player) {
             if (slotId < 0 || slotId >= 27) return;
             ZetPlayPlugin plugin = ZetPlayPlugin.INSTANCE;
+            if (slotId >= 0 && slotId < 9) {
+                long targetSec = (slotId * 240L) / 9;
+                if (plugin != null) plugin.playQueue.requestSeek(targetSec);
+                player.sendSystemMessage(Component.literal(String.format("§a[ZetPlay] Seeked to %d:%02d", targetSec / 60, targetSec % 60)));
+                refreshItems();
+                return;
+            }
             switch (slotId) {
                 case 10 -> {
                     KaraokeManager.shiftLyrics(-5.0);
@@ -76,11 +91,11 @@ public class ZetPlayGui {
                     if (plugin != null) plugin.playQueue.requestSeek(0);
                     player.sendSystemMessage(Component.literal("§a[ZetPlay] Restarted track."));
                 }
-                case 13 -> {
+                case 14 -> {
                     if (plugin != null) plugin.playQueue.requestSkip();
                     player.sendSystemMessage(Component.literal("§b[ZetPlay] Skipped track."));
                 }
-                case 14 -> {
+                case 15 -> {
                     if (plugin != null) plugin.playQueue.requestStop();
                     KaraokeManager.stopSession();
                     player.sendSystemMessage(Component.literal("§c[ZetPlay] Stopped playback."));
