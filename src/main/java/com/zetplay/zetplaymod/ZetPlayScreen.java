@@ -43,7 +43,6 @@ public class ZetPlayScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        this.extractBackground(g, mouseX, mouseY, delta);
         super.extractRenderState(g, mouseX, mouseY, delta);
 
         int cx = this.width / 2;
