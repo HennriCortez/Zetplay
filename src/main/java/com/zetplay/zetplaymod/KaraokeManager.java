@@ -85,10 +85,6 @@ public class KaraokeManager {
         return null;
     }
 
-    public static boolean isActive() {
-        return active;
-    }
-
     public static boolean isSinger(UUID uuid) {
         return active && singers.contains(uuid);
     }
