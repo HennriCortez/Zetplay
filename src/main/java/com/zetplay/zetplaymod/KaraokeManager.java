@@ -387,12 +387,12 @@ public class KaraokeManager {
         if (lyrics.isEmpty()) return;
 
         long elapsed = System.currentTimeMillis() - songStartMs;
-        String singerLine = findLyricAt(lyrics, elapsed);
-        String audienceLine = findLyricAt(lyrics, Math.max(0, elapsed - maxOffsetMs));
+        String singerLine = formatLyricAt(lyrics, elapsed);
+        String audienceLine = formatLyricAt(lyrics, Math.max(0, elapsed - maxOffsetMs));
 
         for (ServerPlayer p : singerPlayersMap.values()) {
             if (!singerLine.isEmpty() && !lyricsHidden.contains(p.getUUID())) {
-                p.sendSystemMessage(Component.literal("§d♪ §f" + singerLine), true);
+                p.sendSystemMessage(Component.literal(singerLine), true);
             }
         }
 
@@ -400,22 +400,27 @@ public class KaraokeManager {
         if (anySinger != null && anySinger.level().getServer() != null && !audienceLine.isEmpty()) {
             for (ServerPlayer p : anySinger.level().getServer().getPlayerList().getPlayers()) {
                 if (!singers.contains(p.getUUID()) && !lyricsHidden.contains(p.getUUID())) {
-                    p.sendSystemMessage(Component.literal("§d♪ §f" + audienceLine), true);
+                    p.sendSystemMessage(Component.literal(audienceLine), true);
                 }
             }
         }
     }
 
-    private static String findLyricAt(List<LyricLine> lyrics, long timeMs) {
-        String latest = "";
-        for (LyricLine line : lyrics) {
-            if (line.timeMs() <= timeMs) {
-                latest = line.text();
+    private static String formatLyricAt(List<LyricLine> lyrics, long timeMs) {
+        int idx = -1;
+        for (int i = 0; i < lyrics.size(); i++) {
+            if (lyrics.get(i).timeMs() <= timeMs) {
+                idx = i;
             } else {
                 break;
             }
         }
-        return latest;
+        if (idx < 0) return "";
+        String current = lyrics.get(idx).text();
+        if (idx + 1 < lyrics.size()) {
+            return "§d♪ §f" + current + "  §7|  " + lyrics.get(idx + 1).text();
+        }
+        return "§d♪ §f" + current;
     }
 
     private static short[] generateClickFrame(int samples) {
