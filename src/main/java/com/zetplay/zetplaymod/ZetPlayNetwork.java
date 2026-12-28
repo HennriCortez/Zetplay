@@ -21,7 +21,8 @@ public class ZetPlayNetwork {
             long elapsedMs,
             long lyricShiftMs,
             List<String> lyricTexts,
-            List<Long> lyricTimes
+            List<Long> lyricTimes,
+            List<String> queueItems
     ) implements CustomPacketPayload {
         public static final Type<PlayerStatePayload> TYPE =
                 new Type<>(Identifier.fromNamespaceAndPath(ZetPlayMod.MOD_ID, "player_state"));
@@ -38,6 +39,10 @@ public class ZetPlayNetwork {
                                 ByteBufCodecs.STRING_UTF8.encode(buf, val.lyricTexts().get(i));
                                 ByteBufCodecs.VAR_LONG.encode(buf, val.lyricTimes().get(i));
                             }
+                            ByteBufCodecs.VAR_INT.encode(buf, val.queueItems().size());
+                            for (String q : val.queueItems()) {
+                                ByteBufCodecs.STRING_UTF8.encode(buf, q);
+                            }
                         },
                         buf -> {
                             String title = ByteBufCodecs.STRING_UTF8.decode(buf);
@@ -51,7 +56,12 @@ public class ZetPlayNetwork {
                                 texts.add(ByteBufCodecs.STRING_UTF8.decode(buf));
                                 times.add(ByteBufCodecs.VAR_LONG.decode(buf));
                             }
-                            return new PlayerStatePayload(title, paused, elapsedMs, lyricShiftMs, texts, times);
+                            int qCount = ByteBufCodecs.VAR_INT.decode(buf);
+                            List<String> queueItems = new ArrayList<>(qCount);
+                            for (int i = 0; i < qCount; i++) {
+                                queueItems.add(ByteBufCodecs.STRING_UTF8.decode(buf));
+                            }
+                            return new PlayerStatePayload(title, paused, elapsedMs, lyricShiftMs, texts, times, queueItems);
                         }
                 );
 
@@ -210,7 +220,16 @@ public class ZetPlayNetwork {
             texts.add(line.text());
             times.add(line.timeMs());
         }
-        PlayerStatePayload payload = new PlayerStatePayload(title, paused, elapsedMs, lyricShiftMs, texts, times);
+        List<String> queueItems = new ArrayList<>();
+        if (ZetPlayPlugin.INSTANCE != null) {
+            for (ZetPlayQueue.Track t : ZetPlayPlugin.INSTANCE.playQueue.snapshot()) {
+                queueItems.add("♪ " + t.title());
+            }
+        }
+        for (KaraokeManager.KaraokeEntry k : KaraokeManager.getQueue()) {
+            queueItems.add("🎤 " + k.query() + " (" + k.singerNames() + ")");
+        }
+        PlayerStatePayload payload = new PlayerStatePayload(title, paused, elapsedMs, lyricShiftMs, texts, times, queueItems);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (ServerPlayNetworking.canSend(p, PlayerStatePayload.TYPE)) {
                 ServerPlayNetworking.send(p, payload);

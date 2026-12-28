@@ -34,16 +34,6 @@ public class ZetPlayScreen extends Screen {
         this.addRenderableWidget(Button.builder(Component.literal("⏹"), b ->
                 sendAction("STOP", 0)).bounds(pad + leftW - 22, barY, 20, 18).build());
 
-        // Top-Right Panel: Karaoke & Sync Settings
-        this.addRenderableWidget(Button.builder(Component.literal("⏪ -5s Lyrics"), b ->
-                sendAction("SHIFT_LYRIC", -5000)).bounds(rightX + 8, topY + 24, rightW - 16, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("⏩ +5s Lyrics"), b ->
-                sendAction("SHIFT_LYRIC", 5000)).bounds(rightX + 8, topY + 48, rightW - 16, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Sync Line #1"), b ->
-                sendAction("SEEK_LYRIC", 1)).bounds(rightX + 8, topY + 72, rightW - 16, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Toggle Lyrics"), b ->
-                sendAction("TOGGLE_LYRICS", 0)).bounds(rightX + 8, topY + 96, rightW - 16, 20).build());
-
         // Bottom Panel: Search Bar + Search / Play / Karaoke
         int searchY = this.height - 96;
         int searchW = this.width - pad * 2 - 154;
@@ -93,12 +83,24 @@ public class ZetPlayScreen extends Screen {
         g.fill(pad, this.height - 110, this.width - pad, this.height - 12, 0xB0121212);
 
         g.text(this.font, "§7Lyrics & Preview", pad + 8, topY + 6, 0xFFAAAAAA);
-        g.text(this.font, "§7Karaoke Settings", rightX + 8, topY + 6, 0xFFAAAAAA);
+        g.text(this.font, "§7Queue", rightX + 8, topY + 6, 0xFFAAAAAA);
         g.text(this.font, "§7Search & Suggestions", pad + 8, this.height - 106, 0xFFAAAAAA);
 
         ZetPlayNetwork.PlayerStatePayload state = ZetPlayClient.latestState;
         String title = (state != null && !state.title().isEmpty()) ? state.title() : "Nothing playing";
         g.text(this.font, "§f" + title, pad + 8, topY + 18, 0xFFFFFFFF);
+
+        // Queue list inside Top-Right Panel
+        if (state == null || state.queueItems().isEmpty()) {
+            g.text(this.font, "§7Queue is empty", rightX + 8, topY + 22, 0xFF888888);
+        } else {
+            int maxQ = Math.max(1, (topH - 28) / 13);
+            for (int i = 0; i < Math.min(state.queueItems().size(), maxQ); i++) {
+                String q = state.queueItems().get(i);
+                if (q.length() > 18) q = q.substring(0, 17) + "…";
+                g.text(this.font, "§f" + (i + 1) + ". §7" + q, rightX + 8, topY + 22 + i * 13, 0xFFAAAAAA);
+            }
+        }
 
         // Lyrics list inside Top-Left Panel
         int listTop = topY + 32;

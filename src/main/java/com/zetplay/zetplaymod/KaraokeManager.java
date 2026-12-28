@@ -222,6 +222,7 @@ public class KaraokeManager {
         }
         if (++lyricTickCounter >= 10) {
             lyricTickCounter = 0;
+            if (!songStarted) return;
             long elapsed = (System.currentTimeMillis() - songStartMs) + lyricShiftMs;
             String line = formatLyricAt(currentLyrics, elapsed);
             if (!line.isEmpty()) {
@@ -480,6 +481,7 @@ public class KaraokeManager {
     }
 
     private static void updateLyricsActionBar() {
+        if (!songStarted) return;
         List<LyricLine> lyrics = currentLyrics;
         if (lyrics.isEmpty()) return;
 
