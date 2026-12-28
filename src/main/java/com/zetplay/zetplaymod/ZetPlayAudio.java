@@ -141,12 +141,16 @@ public class ZetPlayAudio {
         try {
             if (queue.isSkipRequested() || queue.isStopRequested()) return false;
 
+            String afFilter = (KaraokeManager.isActive() && BinaryManager.getAudioSeparator() == null)
+                    ? "pan=mono|c0=0.5*c0-0.5*c1"
+                    : "pan=mono|c0=0.5*c0+0.5*c1";
+
             ffmpeg = BinaryManager.withPath(new ProcessBuilder(
                 BinaryManager.getFfmpeg(), "-hide_banner", "-loglevel", "error",
                 "-ss", String.valueOf(Math.max(0, startSeconds)),
                 "-i", downloaded.toString(),
                 "-vn",
-                "-af", "pan=mono|c0=0.5*c0+0.5*c1",
+                "-af", afFilter,
                 "-f", "s16le",
                 "-ar", String.valueOf(getSampleRate()),
                 "pipe:1"
