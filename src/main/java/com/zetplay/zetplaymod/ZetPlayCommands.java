@@ -65,16 +65,6 @@ public class ZetPlayCommands {
                 )
         );
 
-        // ── /zetplay ─────────────────────────────────────────────────────────
-        dispatcher.register(
-            Commands.literal("zetplay")
-                .executes(context -> {
-                    ServerPlayer player = context.getSource().getPlayerOrException();
-                    ZetPlayGui.open(player);
-                    return 1;
-                })
-        );
-
         // ── /lyrics ───────────────────────────────────────────────────────────
         dispatcher.register(
             Commands.literal("lyrics")
