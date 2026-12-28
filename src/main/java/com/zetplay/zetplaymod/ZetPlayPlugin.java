@@ -264,7 +264,7 @@ private void startSendThread() {
                         net.minecraft.server.MinecraftServer srv = ZetPlayCommands.getServer();
                         if (srv != null) {
                             for (net.minecraft.server.level.ServerPlayer p : srv.getPlayerList().getPlayers()) {
-                                p.sendSystemMessage(net.minecraft.network.chat.Component.literal("§d[Karaoke] §eStarting in " + sec + "..."), true);
+                                p.sendSystemMessage(net.minecraft.network.chat.Component.literal("§d[Karaoke] §f" + track.title() + " §estarting in " + sec + "..."), true);
                             }
                         }
                         Thread.sleep(1000);
