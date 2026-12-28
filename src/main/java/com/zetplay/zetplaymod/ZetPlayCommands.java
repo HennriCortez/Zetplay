@@ -90,6 +90,16 @@ public class ZetPlayCommands {
                         })
                     )
                 )
+                .then(Commands.literal("lyrics")
+                    .executes(context -> {
+                        ServerPlayer player = context.getSource().getPlayerOrException();
+                        boolean shown = KaraokeManager.toggleLyrics(player.getUUID());
+                        player.sendSystemMessage(Component.literal(shown
+                                ? "§a[ZetPlay] Karaoke lyrics enabled."
+                                : "§e[ZetPlay] Karaoke lyrics hidden."));
+                        return 1;
+                    })
+                )
                 .then(Commands.literal("resetoffset")
                     .executes(context -> {
                         ServerPlayer player = context.getSource().getPlayerOrException();

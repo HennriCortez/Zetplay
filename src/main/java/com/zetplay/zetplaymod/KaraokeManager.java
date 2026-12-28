@@ -52,6 +52,7 @@ public class KaraokeManager {
     private static volatile KaraokeEntry currentEntry = null;
     private static final Queue<KaraokeEntry> karaokeQueue = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private static final Set<UUID> singers = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> lyricsHidden = ConcurrentHashMap.newKeySet();
     private static final Map<UUID, ServerPlayer> singerPlayersMap = new ConcurrentHashMap<>();
     private static final Map<UUID, OpusDecoder> decoders = new ConcurrentHashMap<>();
     private static final Map<UUID, LinkedBlockingQueue<short[]>> singerMicBuffers = new ConcurrentHashMap<>();
@@ -107,6 +108,14 @@ public class KaraokeManager {
 
     public static boolean isSinger(UUID uuid) {
         return active && singers.contains(uuid);
+    }
+
+    public static boolean toggleLyrics(UUID uuid) {
+        if (lyricsHidden.remove(uuid)) {
+            return true; // now visible
+        }
+        lyricsHidden.add(uuid);
+        return false; // now hidden
     }
 
     public static void setOffset(UUID uuid, int offsetMs) {
@@ -363,7 +372,7 @@ public class KaraokeManager {
         String audienceLine = findLyricAt(lyrics, Math.max(0, elapsed - maxOffsetMs));
 
         for (ServerPlayer p : singerPlayersMap.values()) {
-            if (!singerLine.isEmpty()) {
+            if (!singerLine.isEmpty() && !lyricsHidden.contains(p.getUUID())) {
                 p.sendSystemMessage(Component.literal("§d♪ §f" + singerLine), true);
             }
         }
@@ -371,7 +380,7 @@ public class KaraokeManager {
         ServerPlayer anySinger = singerPlayersMap.values().stream().findFirst().orElse(null);
         if (anySinger != null && anySinger.getServer() != null && !audienceLine.isEmpty()) {
             for (ServerPlayer p : anySinger.getServer().getPlayerList().getPlayers()) {
-                if (!singers.contains(p.getUUID())) {
+                if (!singers.contains(p.getUUID()) && !lyricsHidden.contains(p.getUUID())) {
                     p.sendSystemMessage(Component.literal("§d♪ §f" + audienceLine), true);
                 }
             }
