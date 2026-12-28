@@ -59,6 +59,13 @@ public class KaraokeManager {
         }
     }
 
+    public static void resetOffset(UUID uuid) {
+        calibratedOffsets.remove(uuid);
+        if (active && singers.contains(uuid)) {
+            recomputeMaxOffset();
+        }
+    }
+
     public static int getOffset(UUID uuid) {
         Integer manual = calibratedOffsets.get(uuid);
         if (manual != null) return manual;

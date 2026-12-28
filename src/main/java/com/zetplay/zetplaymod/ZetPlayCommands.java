@@ -90,6 +90,14 @@ public class ZetPlayCommands {
                         })
                     )
                 )
+                .then(Commands.literal("reset")
+                    .executes(context -> {
+                        ServerPlayer player = context.getSource().getPlayerOrException();
+                        KaraokeManager.resetOffset(player.getUUID());
+                        player.sendSystemMessage(Component.literal("§a[ZetPlay] Karaoke offset reset to automatic (" + KaraokeManager.getOffset(player.getUUID()) + "ms)."));
+                        return 1;
+                    })
+                )
                 .then(Commands.literal("stop")
                     .executes(context -> {
                         KaraokeManager.stopSession();
