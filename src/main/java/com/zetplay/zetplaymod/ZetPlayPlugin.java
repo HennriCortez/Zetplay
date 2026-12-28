@@ -258,6 +258,13 @@ private void startSendThread() {
                 ZetPlayMod.LOGGER.error("[ZetPlay] Play error: {}", e.getMessage());
             }
 
+            if (KaraokeManager.isActive() && !playQueue.isSkipRequested()) {
+                KaraokeManager.KaraokeEntry nextKaraoke = KaraokeManager.pollNext(serverApi);
+                if (nextKaraoke != null && !nextKaraoke.singers().isEmpty()) {
+                    ZetPlayCommands.handlePlay(nextKaraoke.singers().get(0), nextKaraoke.query());
+                }
+            }
+
             playQueue.setCurrent(null);
             if (playQueue.isStopRequested()) {
                 if (prefetchFuture != null) { prefetchFuture.cancel(true); prefetchFuture = null; }

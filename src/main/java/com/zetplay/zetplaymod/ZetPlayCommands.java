@@ -297,7 +297,7 @@ public class ZetPlayCommands {
         sender.sendSystemMessage(Component.literal("§b[ZetPlay] §fRegistered radio station §e" + name.toLowerCase() + "§f -> §7" + url));
     }
 
-    private static void handlePlay(ServerPlayer sender, String query) {
+    public static void handlePlay(ServerPlayer sender, String query) {
         ZetPlayPlugin plugin = ZetPlayPlugin.INSTANCE;
         MinecraftServer server = sender.level().getServer();
         if (plugin == null || server == null) return;
