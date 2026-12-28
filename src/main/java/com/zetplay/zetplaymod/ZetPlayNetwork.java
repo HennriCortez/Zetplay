@@ -79,8 +79,8 @@ public class ZetPlayNetwork {
     }
 
     public static void register() {
-        PayloadTypeRegistry.playS2C().register(PlayerStatePayload.TYPE, PlayerStatePayload.CODEC);
-        PayloadTypeRegistry.playC2S().register(PlayerActionPayload.TYPE, PlayerActionPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(PlayerStatePayload.TYPE, PlayerStatePayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(PlayerActionPayload.TYPE, PlayerActionPayload.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(PlayerActionPayload.TYPE, (payload, context) -> {
             context.server().execute(() -> handleAction(payload.action(), payload.arg()));
