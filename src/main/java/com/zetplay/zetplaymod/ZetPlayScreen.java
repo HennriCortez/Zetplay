@@ -46,8 +46,10 @@ public class ZetPlayScreen extends Screen {
         int topY = 24;
         int topH = this.height - 142;
 
-        // Top-Left bottom bar: Skip & Stop next to progress bar
+        // Top-Left bottom bar: Vocals, Skip & Stop next to progress bar
         int barY = topY + topH - 24;
+        this.addRenderableWidget(Button.builder(Component.literal("🎤"), b ->
+                sendAction("TOGGLE_VOCALS", 0)).bounds(pad + leftW - 66, barY, 20, 18).build());
         this.addRenderableWidget(Button.builder(Component.literal("⏭"), b ->
                 sendAction("SKIP", 0)).bounds(pad + leftW - 44, barY, 20, 18).build());
         this.addRenderableWidget(Button.builder(Component.literal("⏹"), b ->

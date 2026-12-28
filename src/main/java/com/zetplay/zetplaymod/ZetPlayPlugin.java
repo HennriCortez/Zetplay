@@ -279,15 +279,13 @@ private void startSendThread() {
                     prefetchFuture = ZetPlayAudio.prefetch(next.query(), KaraokeManager.isActive() || !KaraokeManager.getQueue().isEmpty());
                 }
 
+                Path instrumental = null;
                 if (KaraokeManager.isActive()) {
+                    KaraokeManager.setVocalsEnabled(false);
                     if (srvNow != null) {
                         ZetPlayNetwork.broadcastState(srvNow, "§e[Removing Vocals...] §f" + track.title(), false, 0, 0, java.util.Collections.emptyList());
                     }
-                    Path instrumental = ZetPlayAudio.separateInstrumental(downloaded);
-                    if (instrumental != null) {
-                        try { java.nio.file.Files.deleteIfExists(downloaded); } catch (Exception ignored) {}
-                        downloaded = instrumental;
-                    }
+                    instrumental = ZetPlayAudio.separateInstrumental(downloaded);
                     for (int i = 3; i >= 1; i--) {
                         if (playQueue.isSkipRequested() || playQueue.isStopRequested()) break;
                         final int sec = i;
@@ -304,7 +302,10 @@ private void startSendThread() {
                 try {
                     long seekSec = 0;
                     while (running) {
-                        ZetPlayAudio.stream(downloaded, seekSec, playQueue, pcm -> pcmQueue.offer(pcm));
+                        Path activeFile = (KaraokeManager.isActive() && !KaraokeManager.isVocalsEnabled() && instrumental != null)
+                                ? instrumental
+                                : downloaded;
+                        ZetPlayAudio.stream(activeFile, seekSec, playQueue, pcm -> pcmQueue.offer(pcm));
                         long nextSeek = playQueue.getAndClearSeekTarget();
                         if (nextSeek >= 0 && !playQueue.isStopRequested()) {
                             playQueue.clearSkip();
@@ -317,6 +318,9 @@ private void startSendThread() {
                     }
                 } finally {
                     try { java.nio.file.Files.deleteIfExists(downloaded); } catch (Exception ignored) {}
+                    if (instrumental != null) {
+                        try { java.nio.file.Files.deleteIfExists(instrumental); } catch (Exception ignored) {}
+                    }
                 }
 
             } catch (Exception e) {

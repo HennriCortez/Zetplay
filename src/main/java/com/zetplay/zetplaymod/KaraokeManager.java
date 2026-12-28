@@ -52,6 +52,20 @@ public class KaraokeManager {
 
     private static volatile boolean active = false;
     private static volatile boolean keepBackingVocals = false;
+    private static volatile boolean vocalsEnabled = false;
+
+    public static boolean isVocalsEnabled() {
+        return vocalsEnabled;
+    }
+
+    public static boolean toggleVocals() {
+        vocalsEnabled = !vocalsEnabled;
+        return vocalsEnabled;
+    }
+
+    public static void setVocalsEnabled(boolean enabled) {
+        vocalsEnabled = enabled;
+    }
 
     public static boolean isKeepBackingVocals() {
         return keepBackingVocals;
@@ -130,6 +144,10 @@ public class KaraokeManager {
         }
         lyricsHidden.add(uuid);
         return false; // now hidden
+    }
+
+    public static long getSongStartMs() {
+        return songStartMs;
     }
 
     public static void setElapsedMs(long elapsedMs) {

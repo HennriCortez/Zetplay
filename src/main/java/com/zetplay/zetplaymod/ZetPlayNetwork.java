@@ -169,6 +169,16 @@ public class ZetPlayNetwork {
             case "SHIFT_LYRIC" -> KaraokeManager.shiftLyrics(arg / 1000.0);
             case "TOGGLE_LYRICS" -> KaraokeManager.toggleLyrics(sender.getUUID());
             case "TOGGLE_BACKING" -> KaraokeManager.toggleBackingVocals();
+            case "TOGGLE_VOCALS" -> {
+                boolean enabled = KaraokeManager.toggleVocals();
+                if (plugin != null) {
+                    long sec = Math.max(0, (System.currentTimeMillis() - KaraokeManager.getSongStartMs()) / 1000);
+                    plugin.playQueue.requestSeek(sec);
+                }
+                sender.sendSystemMessage(net.minecraft.network.chat.Component.literal(enabled
+                        ? "§a[ZetPlay] Vocals ON"
+                        : "§e[ZetPlay] Vocals OFF (Instrumental)"), false);
+            }
             case "SEEK_TRACK" -> {
                 if (plugin != null) plugin.playQueue.requestSeek(arg);
             }
