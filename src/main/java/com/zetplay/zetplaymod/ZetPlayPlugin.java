@@ -144,7 +144,7 @@ public class ZetPlayPlugin implements VoicechatPlugin {
     }
 
     private void onPlayerConnected(PlayerConnectedEvent event) {
-        if (channel != null) {
+        if (channel != null && !KaraokeManager.isSinger(event.getConnection().getPlayer().getUuid())) {
             channel.addTarget(event.getConnection());
         }
     }
