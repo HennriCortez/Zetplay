@@ -84,7 +84,7 @@ public class ZetPlayCommands {
                         .executes(context -> {
                             ServerPlayer player = context.getSource().getPlayerOrException();
                             int ms = IntegerArgumentType.getInteger(context, "ms");
-                            KaraokeManager.setOffset(player.getUuid(), ms);
+                            KaraokeManager.setOffset(player.getUUID(), ms);
                             player.sendSystemMessage(Component.literal("§a[ZetPlay] Karaoke offset set to " + ms + "ms."));
                             return 1;
                         })
@@ -108,7 +108,7 @@ public class ZetPlayCommands {
                                 return 0;
                             }
                             KaraokeManager.startSession(plugin.getServerApi(), List.of(player));
-                            player.sendSystemMessage(Component.literal("§d[ZetPlay] Karaoke started! Sing along (offset: " + KaraokeManager.getOffset(player.getUuid()) + "ms)."));
+                            player.sendSystemMessage(Component.literal("§d[ZetPlay] Karaoke started! Sing along (offset: " + KaraokeManager.getOffset(player.getUUID()) + "ms)."));
                             handlePlay(player, query);
                             return 1;
                         })

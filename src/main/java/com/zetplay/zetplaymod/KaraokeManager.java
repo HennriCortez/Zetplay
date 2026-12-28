@@ -70,12 +70,12 @@ public class KaraokeManager {
     public static void startSession(VoicechatServerApi serverApi, List<ServerPlayer> singerPlayers) {
         stopSession();
         for (ServerPlayer p : singerPlayers) {
-            singers.add(p.getUuid());
-            singerPlayersMap.put(p.getUuid(), p);
-            decoders.put(p.getUuid(), serverApi.createDecoder());
-            singerMicBuffers.put(p.getUuid(), new LinkedBlockingQueue<>(50));
+            singers.add(p.getUUID());
+            singerPlayersMap.put(p.getUUID(), p);
+            decoders.put(p.getUUID(), serverApi.createDecoder());
+            singerMicBuffers.put(p.getUUID(), new LinkedBlockingQueue<>(50));
             if (singerChannel != null) {
-                VoicechatConnection conn = serverApi.getConnectionOf(p.getUuid());
+                VoicechatConnection conn = serverApi.getConnectionOf(p.getUUID());
                 if (conn != null) {
                     singerChannel.addTarget(conn);
                 }
@@ -107,7 +107,7 @@ public class KaraokeManager {
     }
 
     public static void startCalibration(ServerPlayer player, StaticAudioChannel mainChannel, OpusEncoder mainEncoder) {
-        UUID uuid = player.getUuid();
+        UUID uuid = player.getUUID();
         if (calibrations.containsKey(uuid)) {
             player.sendSystemMessage(Component.literal("§e[ZetPlay] Calibration already in progress."));
             return;
