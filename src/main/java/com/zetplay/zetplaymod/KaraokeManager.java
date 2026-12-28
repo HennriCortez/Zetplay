@@ -15,7 +15,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 
 public class KaraokeManager {
 
-    private static final int DEFAULT_OFFSET_MS = 140;
+    private static final int DEFAULT_JITTER_MS = 60;
     private static final int FRAME_MS = 20;
     private static final UUID SINGER_CHANNEL_ID = UUID.fromString("b2c3d4e5-f6a7-8901-bcde-f12345678901");
 
@@ -24,11 +24,12 @@ public class KaraokeManager {
 
     private static volatile boolean active = false;
     private static final Set<UUID> singers = ConcurrentHashMap.newKeySet();
+    private static final Map<UUID, ServerPlayer> singerPlayersMap = new ConcurrentHashMap<>();
     private static final Map<UUID, OpusDecoder> decoders = new ConcurrentHashMap<>();
     private static final Map<UUID, LinkedBlockingQueue<short[]>> singerMicBuffers = new ConcurrentHashMap<>();
     private static final LinkedBlockingQueue<short[]> backtrackDelayBuffer = new LinkedBlockingQueue<>();
 
-    private static volatile int maxOffsetMs = DEFAULT_OFFSET_MS;
+    private static volatile int maxOffsetMs = DEFAULT_JITTER_MS;
     private static StaticAudioChannel singerChannel;
     private static OpusEncoder singerEncoder;
 
@@ -57,13 +58,20 @@ public class KaraokeManager {
     }
 
     public static int getOffset(UUID uuid) {
-        return calibratedOffsets.getOrDefault(uuid, DEFAULT_OFFSET_MS);
+        Integer manual = calibratedOffsets.get(uuid);
+        if (manual != null) return manual;
+        ServerPlayer p = singerPlayersMap.get(uuid);
+        if (p != null) {
+            return Math.max(0, Math.min(600, p.connection.latency() + DEFAULT_JITTER_MS));
+        }
+        return 140;
     }
 
     public static void startSession(VoicechatServerApi serverApi, List<ServerPlayer> singerPlayers) {
         stopSession();
         for (ServerPlayer p : singerPlayers) {
             singers.add(p.getUuid());
+            singerPlayersMap.put(p.getUuid(), p);
             decoders.put(p.getUuid(), serverApi.createDecoder());
             singerMicBuffers.put(p.getUuid(), new LinkedBlockingQueue<>(50));
             if (singerChannel != null) {
@@ -80,6 +88,7 @@ public class KaraokeManager {
     public static void stopSession() {
         active = false;
         singers.clear();
+        singerPlayersMap.clear();
         decoders.values().forEach(OpusDecoder::close);
         decoders.clear();
         singerMicBuffers.clear();
