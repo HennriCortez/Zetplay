@@ -269,6 +269,14 @@ private void startSendThread() {
                 }
 
                 if (KaraokeManager.isActive()) {
+                    if (srvNow != null) {
+                        ZetPlayNetwork.broadcastState(srvNow, "§e[Removing Vocals...] §f" + track.title(), false, 0, 0, java.util.Collections.emptyList());
+                    }
+                    Path instrumental = ZetPlayAudio.separateInstrumental(downloaded);
+                    if (instrumental != null) {
+                        try { java.nio.file.Files.deleteIfExists(downloaded); } catch (Exception ignored) {}
+                        downloaded = instrumental;
+                    }
                     for (int i = 3; i >= 1; i--) {
                         if (playQueue.isSkipRequested() || playQueue.isStopRequested()) break;
                         final int sec = i;

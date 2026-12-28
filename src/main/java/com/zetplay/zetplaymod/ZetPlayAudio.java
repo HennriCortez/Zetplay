@@ -74,6 +74,44 @@ public class ZetPlayAudio {
         return result;
     }
 
+    /**
+     * Runs audio-separator to produce an Instrumental-only WAV if available.
+     * Returns null if audio-separator is not installed or fails.
+     */
+    public static Path separateInstrumental(Path inputWav) {
+        String sepCmd = BinaryManager.getAudioSeparator();
+        if (sepCmd == null) return null;
+        try {
+            Path outDir = inputWav.getParent();
+            Process p = BinaryManager.withPath(new ProcessBuilder(
+                    sepCmd,
+                    "--single_stem", "Instrumental",
+                    "--output_format", "WAV",
+                    "--output_dir", outDir.toAbsolutePath().toString(),
+                    inputWav.toAbsolutePath().toString()
+            )).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+              .redirectError(ProcessBuilder.Redirect.DISCARD)
+              .start();
+
+            if (!p.waitFor(180, TimeUnit.SECONDS) || p.exitValue() != 0) {
+                p.destroyForcibly();
+                return null;
+            }
+            String prefix = inputWav.getFileName().toString().replace(".wav", "");
+            try (var stream = Files.list(outDir)) {
+                return stream
+                        .filter(f -> f.getFileName().toString().startsWith(prefix)
+                                && f.getFileName().toString().contains("Instrumental")
+                                && f.getFileName().toString().endsWith(".wav"))
+                        .findFirst()
+                        .orElse(null);
+            }
+        } catch (Exception e) {
+            ZetPlayMod.LOGGER.warn("[ZetPlay] audio-separator failed: {}", e.getMessage());
+            return null;
+        }
+    }
+
     public static java.util.concurrent.Future<Path> prefetch(String query) {
         return java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "zetplay-prefetch");

@@ -56,6 +56,20 @@ public class BinaryManager {
         return ffmpegCmd != null ? ffmpegCmd : "ffmpeg";
     }
 
+    public static String getAudioSeparator() {
+        if (isOnSystemPath("audio-separator")) return "audio-separator";
+        Path localBin = BIN_DIR.resolve(IS_WINDOWS ? "audio-separator.exe" : "audio-separator");
+        if (Files.isRegularFile(localBin)) return localBin.toAbsolutePath().toString();
+        String home = System.getProperty("user.home", "");
+        if (!home.isEmpty()) {
+            Path pipxBin = Path.of(home, ".local", "bin", "audio-separator");
+            if (Files.isRegularFile(pipxBin)) return pipxBin.toAbsolutePath().toString();
+            Path venvBin = Path.of(home, ".local", "share", "pipx", "venvs", "audio-separator", "bin", "audio-separator");
+            if (Files.isRegularFile(venvBin)) return venvBin.toAbsolutePath().toString();
+        }
+        return null;
+    }
+
     /**
      * Ensures the local bin directory is on the subprocess PATH so yt-dlp can
      * automatically locate ffmpeg even when neither is on the system PATH.
