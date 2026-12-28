@@ -39,6 +39,7 @@ public class KaraokeManager {
 
     private static volatile List<LyricLine> currentLyrics = Collections.emptyList();
     private static volatile long songStartMs = 0;
+    private static volatile boolean songStarted = false;
     private static int lyricTickCounter = 0;
     private static final Pattern LRC_PATTERN = Pattern.compile("\\[(\\d{2}):(\\d{2})\\.(\\d{2,3})](.*)");
 
@@ -165,6 +166,7 @@ public class KaraokeManager {
             }
         }
         recomputeMaxOffset();
+        songStarted = false;
         songStartMs = System.currentTimeMillis();
         lyricTickCounter = 0;
         active = true;
@@ -276,6 +278,16 @@ public class KaraokeManager {
             singerChannel.send(singerEncoder.encode(musicFrame));
         }
 
+        if (!songStarted) {
+            for (short s : musicFrame) {
+                if (s != 0) {
+                    songStarted = true;
+                    songStartMs = System.currentTimeMillis();
+                    break;
+                }
+            }
+        }
+
         if (++lyricTickCounter >= 10) {
             lyricTickCounter = 0;
             updateLyricsActionBar();
@@ -312,7 +324,8 @@ public class KaraokeManager {
         currentLyrics = Collections.emptyList();
         Thread t = new Thread(() -> {
             try {
-                String encoded = URLEncoder.encode(query, StandardCharsets.UTF_8);
+                String cleanQuery = query.replace('-', ' ').replace('_', ' ').replaceAll("\\s+", " ").trim();
+                String encoded = URLEncoder.encode(cleanQuery, StandardCharsets.UTF_8);
                 HttpClient client = HttpClient.newBuilder()
                         .connectTimeout(Duration.ofSeconds(10))
                         .build();
@@ -335,6 +348,10 @@ public class KaraokeManager {
                             return;
                         }
                     }
+                }
+                ZetPlayMod.LOGGER.info("[ZetPlay/Karaoke] No synced lyrics found on LRCLIB for '{}'.", cleanQuery);
+                for (ServerPlayer p : singerPlayersMap.values()) {
+                    p.sendSystemMessage(Component.literal("§7[ZetPlay] No synced lyrics found for '" + query + "'."), false);
                 }
             } catch (Exception e) {
                 ZetPlayMod.LOGGER.warn("[ZetPlay/Karaoke] Failed to fetch lyrics for '{}': {}", query, e.getMessage());
