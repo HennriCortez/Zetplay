@@ -51,6 +51,11 @@ public class ZetPlayPlugin implements VoicechatPlugin {
     private Thread sendThread;
     private Thread playThread;
     private volatile boolean running = false;
+    private volatile boolean isDownloading = false;
+
+    public boolean isDownloading() {
+        return isDownloading;
+    }
 
     // AUDIORECOGNIZER
     private final ByteArrayOutputStream captureStream = new ByteArrayOutputStream();
@@ -236,6 +241,7 @@ private void startSendThread() {
             }
 
             try {
+                isDownloading = true;
                 Path downloaded;
 
                 // Use prefetched file if it's for this track
@@ -248,6 +254,7 @@ private void startSendThread() {
                     if (prefetchFuture != null) { prefetchFuture.cancel(true); prefetchFuture = null; }
                     downloaded = ZetPlayAudio.prefetch(track.query()).get();
                 }
+                isDownloading = false;
 
                 // Kick off prefetch for next track while this one plays
 		ZetPlayQueue.Track next = playQueue.snapshot().stream().findFirst().orElse(null);
@@ -290,7 +297,13 @@ private void startSendThread() {
                 }
 
             } catch (Exception e) {
+                isDownloading = false;
                 ZetPlayMod.LOGGER.error("[ZetPlay] Play error: {}", e.getMessage());
+                net.minecraft.server.MinecraftServer srv = ZetPlayCommands.getServer();
+                if (srv != null) {
+                    srv.getPlayerList().broadcastSystemMessage(
+                            net.minecraft.network.chat.Component.literal("§c[ZetPlay] Failed to play '" + track.title() + "': " + e.getMessage()), false);
+                }
             }
 
             if (KaraokeManager.isActive() && !playQueue.isSkipRequested()) {

@@ -233,7 +233,7 @@ public class KaraokeManager {
                 }
             }
             String title = ZetPlayPlugin.INSTANCE != null && ZetPlayPlugin.INSTANCE.playQueue.getCurrent() != null
-                    ? ZetPlayPlugin.INSTANCE.playQueue.getCurrent().title() : "";
+                    ? (ZetPlayPlugin.INSTANCE.isDownloading() ? "§e[Downloading...] §f" : "") + ZetPlayPlugin.INSTANCE.playQueue.getCurrent().title() : "";
             ZetPlayNetwork.broadcastState(server, title, false, Math.max(0, System.currentTimeMillis() - songStartMs), lyricShiftMs, currentLyrics);
         }
     }
