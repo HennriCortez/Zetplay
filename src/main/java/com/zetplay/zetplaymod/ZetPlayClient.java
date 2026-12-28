@@ -27,9 +27,7 @@ public class ZetPlayClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openGuiKey.consumeClick()) {
-                if (client.screen == null) {
-                    client.setScreen(new ZetPlayScreen());
-                }
+                client.setScreenAndShow(new ZetPlayScreen());
             }
         });
     }
