@@ -192,10 +192,11 @@ public class ZetPlayNetwork {
                     while ((line = br.readLine()) != null) {
                         var obj = com.google.gson.JsonParser.parseString(line).getAsJsonObject();
                         String title = obj.has("title") && !obj.get("title").isJsonNull() ? obj.get("title").getAsString() : query;
-                        String url = obj.has("url") && !obj.get("url").isJsonNull() ? obj.get("url").getAsString() : title;
+                        String id = obj.has("id") && !obj.get("id").isJsonNull() ? obj.get("id").getAsString() : "";
+                        String thumbUrl = !id.isEmpty() ? "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg" : "";
                         String dur = obj.has("duration_string") && !obj.get("duration_string").isJsonNull() ? obj.get("duration_string").getAsString() : "";
                         titles.add(title);
-                        urls.add(url);
+                        urls.add(thumbUrl);
                         durations.add(dur);
                     }
                 }

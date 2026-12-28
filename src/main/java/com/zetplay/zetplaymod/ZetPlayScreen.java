@@ -1,17 +1,35 @@
 package com.zetplay.zetplaymod;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class ZetPlayScreen extends Screen {
 
     public static volatile boolean isSearching = false;
+    private static final Map<String, Identifier> thumbnailCache = new ConcurrentHashMap<>();
+    private static final Set<String> thumbnailLoading = ConcurrentHashMap.newKeySet();
     private int scrollOffset = 0;
     private EditBox searchBox;
 
@@ -156,12 +174,18 @@ public class ZetPlayScreen extends Screen {
                 for (int i = 0; i < cardCount; i++) {
                     int cxCard = pad + 6 + i * (cardW + 4);
                     g.fill(cxCard, cardsY, cxCard + cardW, cardsY + 52, 0xCC222222);
+
+                    String thumbUrl = i < search.urls().size() ? search.urls().get(i) : "";
+                    Identifier texId = getOrLoadThumbnail(thumbUrl);
+                    if (texId != null) {
+                        g.blit(RenderPipelines.GUI_TEXTURED, texId, cxCard + 4, cardsY + 4, 0, 0, cardW - 8, 24, cardW - 8, 24);
+                    }
+
                     String t = search.titles().get(i);
                     if (t.length() > 16) t = t.substring(0, 15) + "…";
-                    g.text(this.font, "§f" + t, cxCard + 4, cardsY + 6, 0xFFFFFFFF);
-                    g.text(this.font, "§7" + search.durations().get(i), cxCard + 4, cardsY + 20, 0xFFAAAAAA);
-                    g.text(this.font, "§a▶ Play", cxCard + 4, cardsY + 38, 0xFF55FF55);
-                    g.text(this.font, "§d🎤", cxCard + cardW - 16, cardsY + 38, 0xFFFF55FF);
+                    g.text(this.font, "§f" + t, cxCard + 4, cardsY + 30, 0xFFFFFFFF);
+                    g.text(this.font, "§a▶ Play", cxCard + 4, cardsY + 41, 0xFF55FF55);
+                    g.text(this.font, "§d🎤", cxCard + cardW - 16, cardsY + 41, 0xFFFF55FF);
                 }
             }
         }
@@ -233,6 +257,43 @@ public class ZetPlayScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         scrollOffset = Math.max(0, scrollOffset - (int) Math.signum(verticalAmount) * 2);
         return true;
+    }
+
+    private static Identifier getOrLoadThumbnail(String url) {
+        if (url == null || url.isEmpty()) return null;
+        Identifier existing = thumbnailCache.get(url);
+        if (existing != null) return existing;
+        if (thumbnailLoading.add(url)) {
+            Thread t = new Thread(() -> {
+                try {
+                    HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+                    HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(5)).GET().build();
+                    HttpResponse<InputStream> resp = client.send(req, HttpResponse.BodyHandlers.ofInputStream());
+                    if (resp.statusCode() == 200) {
+                        BufferedImage bi = ImageIO.read(resp.body());
+                        if (bi != null) {
+                            int w = bi.getWidth();
+                            int h = bi.getHeight();
+                            NativeImage img = new NativeImage(w, h, false);
+                            for (int y = 0; y < h; y++) {
+                                for (int x = 0; x < w; x++) {
+                                    img.setPixel(x, y, bi.getRGB(x, y));
+                                }
+                            }
+                            Identifier id = Identifier.fromNamespaceAndPath(ZetPlayMod.MOD_ID, "thumb_" + Math.abs(url.hashCode()));
+                            Minecraft.getInstance().execute(() -> {
+                                Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "zetplay_thumb", img));
+                                thumbnailCache.put(url, id);
+                            });
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            }, "zetplay-thumb");
+            t.setDaemon(true);
+            t.start();
+        }
+        return null;
     }
 
     @Override
