@@ -259,9 +259,11 @@ private void startSendThread() {
                 }
                 Path downloaded;
 
+                boolean alreadySeparated = false;
                 // Use prefetched file if it's for this track
                 if (prefetchFuture != null && track.equals(prefetchedTrack)) {
                     downloaded = prefetchFuture.get(); // already done or nearly done
+                    alreadySeparated = KaraokeManager.isActive();
                     prefetchFuture = null;
                     prefetchedTrack = null;
                 } else {
@@ -282,10 +284,14 @@ private void startSendThread() {
                 Path instrumental = null;
                 if (KaraokeManager.isActive()) {
                     KaraokeManager.setVocalsEnabled(false);
-                    if (srvNow != null) {
-                        ZetPlayNetwork.broadcastState(srvNow, "§e[Removing Vocals...] §f" + track.title(), false, 0, 0, java.util.Collections.emptyList());
+                    if (!alreadySeparated) {
+                        if (srvNow != null) {
+                            ZetPlayNetwork.broadcastState(srvNow, "§e[Removing Vocals...] §f" + track.title(), false, 0, 0, java.util.Collections.emptyList());
+                        }
+                        instrumental = ZetPlayAudio.separateInstrumental(downloaded);
+                    } else {
+                        instrumental = downloaded;
                     }
-                    instrumental = ZetPlayAudio.separateInstrumental(downloaded);
                     for (int i = 3; i >= 1; i--) {
                         if (playQueue.isSkipRequested() || playQueue.isStopRequested()) break;
                         final int sec = i;
