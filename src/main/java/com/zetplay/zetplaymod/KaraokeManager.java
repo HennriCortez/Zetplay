@@ -324,7 +324,9 @@ public class KaraokeManager {
         currentLyrics = Collections.emptyList();
         Thread t = new Thread(() -> {
             try {
-                String cleanQuery = query.replace('-', ' ').replace('_', ' ').replaceAll("\\s+", " ").trim();
+                String cleanQuery = query.replace('-', ' ').replace('_', ' ')
+                        .replaceAll("(?i)\\b(karaoke|instrumental|off\\s*vocal|no\\s*vocals?|lyrics?|lyric\\s*video|minus\\s*one)\\b", "")
+                        .replaceAll("\\s+", " ").trim();
                 String encoded = URLEncoder.encode(cleanQuery, StandardCharsets.UTF_8);
                 HttpClient client = HttpClient.newBuilder()
                         .connectTimeout(Duration.ofSeconds(10))
