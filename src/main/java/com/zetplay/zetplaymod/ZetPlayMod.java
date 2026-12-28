@@ -21,7 +21,8 @@ public class ZetPlayMod implements ModInitializer {
         // 2. Initialize State Helper
         new ChatCommandListener();
 
-        // 3. Register Native Commands
+        // 3. Register Native Commands & Networking
         ZetPlayCommands.register();
+        ZetPlayNetwork.register();
     }
 }

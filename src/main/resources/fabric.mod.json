@@ -6,9 +6,10 @@
   "description": "In-game music bot using yt-dlp + ffmpeg, streamed through Simple Voice Chat.",
   "authors": ["zetroc"],
   "license": "MIT",
-  "environment": "server",
+  "environment": "*",
   "entrypoints": {
     "main": ["com.zetplay.zetplaymod.ZetPlayMod"],
+    "client": ["com.zetplay.zetplaymod.ZetPlayClient"],
     "voicechat": ["com.zetplay.zetplaymod.ZetPlayPlugin"]
   },
   "depends": {
