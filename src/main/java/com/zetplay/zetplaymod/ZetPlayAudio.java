@@ -54,6 +54,8 @@ public class ZetPlayAudio {
                 BinaryManager.getYtDlp(),
                 "--newline",
                 "--no-playlist",
+                "--limit-rate", "2M",
+                "--concurrent-fragments", "1",
                 "-x",
                 "--audio-format", "wav",
                 "-o", outputTemplate.toString(),
