@@ -86,6 +86,24 @@ public class ZetPlayCommands {
                         return 1;
                     })
                 )
+                .then(Commands.literal("seek")
+                    .executes(context -> {
+                        ServerPlayer player = context.getSource().getPlayerOrException();
+                        KaraokeManager.showSeekableLyrics(player);
+                        return 1;
+                    })
+                    .then(Commands.argument("line", IntegerArgumentType.integer(1))
+                        .executes(context -> {
+                            int line = IntegerArgumentType.getInteger(context, "line");
+                            if (KaraokeManager.seekToLine(line)) {
+                                context.getSource().sendSuccess(() -> Component.literal("§a[ZetPlay] Synced lyrics to line #" + line + "!"), false);
+                            } else {
+                                context.getSource().sendFailure(Component.literal("§c[ZetPlay] Invalid lyric line #" + line + "."));
+                            }
+                            return 1;
+                        })
+                    )
+                )
                 .then(Commands.literal("shift")
                     .then(Commands.argument("seconds", DoubleArgumentType.doubleArg(-60.0, 60.0))
                         .executes(context -> {

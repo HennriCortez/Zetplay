@@ -131,10 +131,39 @@ public class KaraokeManager {
     }
 
     public static boolean syncLyricsToFirstLine() {
-        if (currentLyrics.isEmpty()) return false;
+        return seekToLine(1);
+    }
+
+    public static boolean seekToLine(int oneBasedIndex) {
+        if (currentLyrics.isEmpty() || oneBasedIndex < 1 || oneBasedIndex > currentLyrics.size()) {
+            return false;
+        }
         long nowElapsed = System.currentTimeMillis() - songStartMs;
-        lyricShiftMs = currentLyrics.get(0).timeMs() - nowElapsed;
+        lyricShiftMs = currentLyrics.get(oneBasedIndex - 1).timeMs() - nowElapsed;
         return true;
+    }
+
+    public static void showSeekableLyrics(ServerPlayer player) {
+        List<LyricLine> lyrics = currentLyrics;
+        if (lyrics.isEmpty()) {
+            player.sendSystemMessage(Component.literal("§c[ZetPlay] No synced lyrics loaded."), false);
+            return;
+        }
+        long elapsed = (System.currentTimeMillis() - songStartMs) + lyricShiftMs;
+        int currentIdx = -1;
+        for (int i = 0; i < lyrics.size(); i++) {
+            if (lyrics.get(i).timeMs() <= elapsed) currentIdx = i;
+            else break;
+        }
+        player.sendSystemMessage(Component.literal("§d[ZetPlay] Click a line to sync lyrics to it:"), false);
+        for (int i = 0; i < lyrics.size(); i++) {
+            int lineNum = i + 1;
+            String prefix = (i == currentIdx) ? "§d▶ " : "§7  ";
+            String color = (i == currentIdx) ? "§f" : "§7";
+            Component lineComp = Component.literal(prefix + "#" + lineNum + " " + color + lyrics.get(i).text())
+                    .withStyle(s -> s.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/lyrics seek " + lineNum)));
+            player.sendSystemMessage(lineComp, false);
+        }
     }
 
     public static void setOffset(UUID uuid, int offsetMs) {
