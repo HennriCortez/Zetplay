@@ -242,6 +242,10 @@ private void startSendThread() {
 
             try {
                 isDownloading = true;
+                net.minecraft.server.MinecraftServer srvNow = ZetPlayCommands.getServer();
+                if (srvNow != null) {
+                    ZetPlayNetwork.broadcastState(srvNow, "§e[Downloading...] §f" + track.title(), false, 0, 0, java.util.Collections.emptyList());
+                }
                 Path downloaded;
 
                 // Use prefetched file if it's for this track
