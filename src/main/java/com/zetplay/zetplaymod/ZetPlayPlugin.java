@@ -257,6 +257,20 @@ private void startSendThread() {
                     prefetchFuture = ZetPlayAudio.prefetch(next.query());
                 }
 
+                if (KaraokeManager.isActive()) {
+                    for (int i = 3; i >= 1; i--) {
+                        if (playQueue.isSkipRequested() || playQueue.isStopRequested()) break;
+                        final int sec = i;
+                        net.minecraft.server.MinecraftServer srv = ZetPlayCommands.getServer();
+                        if (srv != null) {
+                            for (net.minecraft.server.level.ServerPlayer p : srv.getPlayerList().getPlayers()) {
+                                p.sendSystemMessage(net.minecraft.network.chat.Component.literal("§d[Karaoke] §eStarting in " + sec + "..."), true);
+                            }
+                        }
+                        Thread.sleep(1000);
+                    }
+                }
+
                 ZetPlayAudio.stream(downloaded, playQueue, pcm -> pcmQueue.offer(pcm));
 
             } catch (Exception e) {
