@@ -231,9 +231,6 @@ public class KaraokeManager {
                     }
                 }
             }
-            String title = ZetPlayPlugin.INSTANCE != null && ZetPlayPlugin.INSTANCE.playQueue.getCurrent() != null
-                    ? ZetPlayPlugin.INSTANCE.playQueue.getCurrent().title() : "";
-            ZetPlayNetwork.broadcastState(server, title, false, Math.max(0, System.currentTimeMillis() - songStartMs), lyricShiftMs, currentLyrics);
         }
     }
 
@@ -494,16 +491,12 @@ public class KaraokeManager {
         }
 
         ServerPlayer anySinger = singerPlayersMap.values().stream().findFirst().orElse(null);
-        if (anySinger != null && anySinger.level().getServer() != null) {
-            if (!audienceLine.isEmpty()) {
-                for (ServerPlayer p : anySinger.level().getServer().getPlayerList().getPlayers()) {
-                    if (!singers.contains(p.getUUID()) && !lyricsHidden.contains(p.getUUID())) {
-                        p.sendSystemMessage(Component.literal(audienceLine), true);
-                    }
+        if (anySinger != null && anySinger.level().getServer() != null && !audienceLine.isEmpty()) {
+            for (ServerPlayer p : anySinger.level().getServer().getPlayerList().getPlayers()) {
+                if (!singers.contains(p.getUUID()) && !lyricsHidden.contains(p.getUUID())) {
+                    p.sendSystemMessage(Component.literal(audienceLine), true);
                 }
             }
-            String title = currentEntry != null ? currentEntry.query() : "";
-            ZetPlayNetwork.broadcastState(anySinger.level().getServer(), title, false, Math.max(0, System.currentTimeMillis() - songStartMs), lyricShiftMs, lyrics);
         }
     }
 
