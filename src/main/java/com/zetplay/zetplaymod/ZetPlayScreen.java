@@ -11,6 +11,7 @@ import java.util.List;
 
 public class ZetPlayScreen extends Screen {
 
+    public static volatile boolean isSearching = false;
     private int scrollOffset = 0;
     private EditBox searchBox;
 
@@ -43,7 +44,10 @@ public class ZetPlayScreen extends Screen {
 
         this.addRenderableWidget(Button.builder(Component.literal("🔍"), b -> {
             String q = this.searchBox.getValue().trim();
-            if (!q.isEmpty()) sendAction("SEARCH_QUERY:" + q, 0);
+            if (!q.isEmpty()) {
+                isSearching = true;
+                sendAction("SEARCH_QUERY:" + q, 0);
+            }
         }).bounds(pad + searchW + 10, searchY, 26, 20).build());
 
         this.addRenderableWidget(Button.builder(Component.literal("▶ Play"), b -> {
@@ -141,19 +145,24 @@ public class ZetPlayScreen extends Screen {
         g.centeredText(this.font, "§f" + timeStr, barX + barW / 2, barY - 10, 0xFFFFFFFF);
 
         // Search result cards in bottom panel
-        ZetPlayNetwork.SearchResultsPayload search = ZetPlayClient.latestSearch;
-        if (search != null && !search.titles().isEmpty()) {
-            int cardsY = this.height - 70;
-            int cardCount = Math.min(5, search.titles().size());
-            int cardW = (this.width - pad * 2 - 12 - (cardCount - 1) * 4) / cardCount;
-            for (int i = 0; i < cardCount; i++) {
-                int cxCard = pad + 6 + i * (cardW + 4);
-                g.fill(cxCard, cardsY, cxCard + cardW, cardsY + 52, 0xCC222222);
-                String t = search.titles().get(i);
-                if (t.length() > 16) t = t.substring(0, 15) + "…";
-                g.text(this.font, "§f" + t, cxCard + 4, cardsY + 6, 0xFFFFFFFF);
-                g.text(this.font, "§7" + search.durations().get(i), cxCard + 4, cardsY + 22, 0xFFAAAAAA);
-                g.text(this.font, "§a▶ Click to play", cxCard + 4, cardsY + 38, 0xFF55FF55);
+        if (isSearching) {
+            g.centeredText(this.font, "§eSearching YouTube...", this.width / 2, this.height - 50, 0xFFFFFF55);
+        } else {
+            ZetPlayNetwork.SearchResultsPayload search = ZetPlayClient.latestSearch;
+            if (search != null && !search.titles().isEmpty()) {
+                int cardsY = this.height - 70;
+                int cardCount = Math.min(5, search.titles().size());
+                int cardW = (this.width - pad * 2 - 12 - (cardCount - 1) * 4) / cardCount;
+                for (int i = 0; i < cardCount; i++) {
+                    int cxCard = pad + 6 + i * (cardW + 4);
+                    g.fill(cxCard, cardsY, cxCard + cardW, cardsY + 52, 0xCC222222);
+                    String t = search.titles().get(i);
+                    if (t.length() > 16) t = t.substring(0, 15) + "…";
+                    g.text(this.font, "§f" + t, cxCard + 4, cardsY + 6, 0xFFFFFFFF);
+                    g.text(this.font, "§7" + search.durations().get(i), cxCard + 4, cardsY + 20, 0xFFAAAAAA);
+                    g.text(this.font, "§a▶ Play", cxCard + 4, cardsY + 38, 0xFF55FF55);
+                    g.text(this.font, "§d🎤", cxCard + cardW - 16, cardsY + 38, 0xFFFF55FF);
+                }
             }
         }
     }
@@ -161,8 +170,6 @@ public class ZetPlayScreen extends Screen {
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
-        ZetPlayNetwork.PlayerStatePayload state = ZetPlayClient.latestState;
-        if (state == null) return false;
 
         int pad = 16;
         int rightW = 140;
@@ -172,9 +179,9 @@ public class ZetPlayScreen extends Screen {
         double mouseX = event.x();
         double mouseY = event.y();
 
-        // Click on search result card
+        // Click on search result card (works even when nothing is playing yet)
         ZetPlayNetwork.SearchResultsPayload search = ZetPlayClient.latestSearch;
-        if (search != null && !search.titles().isEmpty()) {
+        if (!isSearching && search != null && !search.titles().isEmpty()) {
             int cardsY = this.height - 70;
             int cardCount = Math.min(5, search.titles().size());
             int cardW = (this.width - pad * 2 - 12 - (cardCount - 1) * 4) / cardCount;
@@ -182,12 +189,16 @@ public class ZetPlayScreen extends Screen {
                 for (int i = 0; i < cardCount; i++) {
                     int cxCard = pad + 6 + i * (cardW + 4);
                     if (mouseX >= cxCard && mouseX <= cxCard + cardW) {
-                        sendAction("PLAY_QUERY:" + search.titles().get(i), 0);
+                        boolean isKaraoke = mouseX >= cxCard + cardW - 22;
+                        sendAction((isKaraoke ? "KARAOKE_QUERY:" : "PLAY_QUERY:") + search.titles().get(i), 0);
                         return true;
                     }
                 }
             }
         }
+
+        ZetPlayNetwork.PlayerStatePayload state = ZetPlayClient.latestState;
+        if (state == null) return false;
 
         // Click on progress bar to seek backtrack
         int barX = pad + 8;

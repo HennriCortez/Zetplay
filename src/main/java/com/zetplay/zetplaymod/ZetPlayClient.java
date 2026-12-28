@@ -27,7 +27,10 @@ public class ZetPlayClient implements ClientModInitializer {
         });
 
         ClientPlayNetworking.registerGlobalReceiver(ZetPlayNetwork.SearchResultsPayload.TYPE, (payload, context) -> {
-            context.client().execute(() -> latestSearch = payload);
+            context.client().execute(() -> {
+                latestSearch = payload;
+                ZetPlayScreen.isSearching = false;
+            });
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
