@@ -102,7 +102,7 @@ public class ZetPlayAudio {
                 "-f", "s16le",
                 "-ar", String.valueOf(getSampleRate()),
                 "pipe:1"
-            ).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            )).redirectError(ProcessBuilder.Redirect.DISCARD).start();
 
             final InputStream pcmStream = ffmpeg.getInputStream();
             final Thread readerThread = new Thread(() -> {
