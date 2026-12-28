@@ -117,14 +117,17 @@ public class ZetPlayAudio {
                 p.destroyForcibly();
                 return null;
             }
-            String prefix = inputWav.getFileName().toString().replace(".wav", "");
+            String prefix = inputWav.getFileName().toString().replace(".wav", "").toLowerCase(java.util.Locale.ROOT);
             try (var stream = Files.list(outDir)) {
-                return stream
-                        .filter(f -> f.getFileName().toString().startsWith(prefix)
-                                && f.getFileName().toString().contains("Instrumental")
-                                && f.getFileName().toString().endsWith(".wav"))
+                Path found = stream
+                        .filter(f -> {
+                            String n = f.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+                            return n.startsWith(prefix) && n.contains("instrumental") && n.endsWith(".wav");
+                        })
                         .findFirst()
                         .orElse(null);
+                ZetPlayMod.LOGGER.info("[ZetPlay] audio-separator output: {}", found != null ? found.getFileName() : "NOT FOUND");
+                return found;
             }
         } catch (Exception e) {
             ZetPlayMod.LOGGER.warn("[ZetPlay] audio-separator failed: {}", e.getMessage());
