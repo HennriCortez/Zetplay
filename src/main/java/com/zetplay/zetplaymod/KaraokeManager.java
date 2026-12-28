@@ -88,8 +88,9 @@ public class KaraokeManager {
     public static boolean enqueueOrStart(VoicechatServerApi serverApi, String query, List<ServerPlayer> singerPlayers) {
         KaraokeEntry entry = new KaraokeEntry(query, List.copyOf(singerPlayers));
         if (!active && currentEntry == null) {
-            currentEntry = entry;
             startSession(serverApi, singerPlayers);
+            currentEntry = entry;
+            fetchLyricsAsync(entry.query());
             return true;
         }
         karaokeQueue.offer(entry);
@@ -99,8 +100,9 @@ public class KaraokeManager {
     public static KaraokeEntry pollNext(VoicechatServerApi serverApi) {
         KaraokeEntry next = karaokeQueue.poll();
         if (next != null) {
-            currentEntry = next;
             startSession(serverApi, next.singers());
+            currentEntry = next;
+            fetchLyricsAsync(next.query());
             return next;
         }
         stopSession();
@@ -170,9 +172,6 @@ public class KaraokeManager {
         songStartMs = System.currentTimeMillis();
         lyricTickCounter = 0;
         active = true;
-        if (currentEntry != null) {
-            fetchLyricsAsync(currentEntry.query());
-        }
     }
 
     public static void stopSession() {
