@@ -207,6 +207,7 @@ public class KaraokeManager {
     public static void clearPlayLyrics() {
         currentLyrics = Collections.emptyList();
         songStarted = false;
+        ZetPlayNetwork.broadcastState(ZetPlayCommands.getServer(), "", false, 0, 0, Collections.emptyList());
     }
 
     public static void tickPlayLyrics(short[] musicFrame, net.minecraft.server.MinecraftServer server) {
