@@ -46,8 +46,8 @@ public class RadioStreamer implements Runnable {
         BlockingQueue<short[]> frameBuffer = new ArrayBlockingQueue<>(300);
 
         try {
-            ffmpeg = new ProcessBuilder(
-                "ffmpeg",
+            ffmpeg = BinaryManager.withPath(new ProcessBuilder(
+                BinaryManager.getFfmpeg(),
                 "-hide_banner", "-loglevel", "error",
                 "-i", url,
                 "-vn",

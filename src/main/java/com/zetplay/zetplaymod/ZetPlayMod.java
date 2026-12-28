@@ -16,6 +16,7 @@ public class ZetPlayMod implements ModInitializer {
         // 1. Load Configurations
         ZetPlayConfig.load();
         ZetPlayStations.load();
+        BinaryManager.init();
 
         // 2. Initialize State Helper
         new ChatCommandListener();

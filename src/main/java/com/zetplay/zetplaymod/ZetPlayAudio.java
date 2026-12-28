@@ -21,12 +21,12 @@ public class ZetPlayAudio {
 
     public static String resolveTitle(String query) {
         try {
-            Process p = new ProcessBuilder(
-                "yt-dlp",
+            Process p = BinaryManager.withPath(new ProcessBuilder(
+                BinaryManager.getYtDlp(),
                 "--no-playlist",
                 "--get-title",
                 "ytsearch1:" + query
-            ).redirectErrorStream(false).start();
+            )).redirectErrorStream(false).start();
 
             try (var br = new java.io.BufferedReader(
                     new java.io.InputStreamReader(p.getInputStream()))) {
@@ -47,14 +47,14 @@ public class ZetPlayAudio {
         String baseName = "zetplay-" + UUID.randomUUID();
         Path outputTemplate = tmpDir.resolve(baseName + ".%(ext)s");
 
-        Process ytdlp = new ProcessBuilder(
-            "yt-dlp",
+        Process ytdlp = BinaryManager.withPath(new ProcessBuilder(
+            BinaryManager.getYtDlp(),
             "--no-playlist",
             "-x",
             "--audio-format", "wav",
             "-o", outputTemplate.toString(),
             "ytsearch1:" + query
-        ).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+        )).redirectOutput(ProcessBuilder.Redirect.DISCARD)
          .redirectError(ProcessBuilder.Redirect.DISCARD)
          .start();
 
@@ -94,8 +94,8 @@ public class ZetPlayAudio {
         try {
             if (queue.isSkipRequested() || queue.isStopRequested()) return false;
 
-            ffmpeg = new ProcessBuilder(
-                "ffmpeg", "-hide_banner", "-loglevel", "error",
+            ffmpeg = BinaryManager.withPath(new ProcessBuilder(
+                BinaryManager.getFfmpeg(), "-hide_banner", "-loglevel", "error",
                 "-i", downloaded.toString(),
                 "-vn",
                 "-af", "pan=mono|c0=0.5*c0+0.5*c1",
