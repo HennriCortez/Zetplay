@@ -170,10 +170,6 @@ public class ZetPlayAudio {
             return false;
         } finally {
             if (ffmpeg != null) ffmpeg.destroyForcibly();
-            try { Files.deleteIfExists(downloaded); }
-            catch (IOException e) {
-                ZetPlayMod.LOGGER.warn("[ZetPlay] Failed to delete temp file {}: {}", downloaded, e.getMessage());
-            }
         }
     }
 

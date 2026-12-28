@@ -3,6 +3,7 @@ package com.zetplay.zetplaymod;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -11,28 +12,54 @@ import java.util.List;
 public class ZetPlayScreen extends Screen {
 
     private int scrollOffset = 0;
+    private EditBox searchBox;
 
     public ZetPlayScreen() {
-        super(Component.literal("ZetPlay Player"));
+        super(Component.literal("ZetPlay"));
     }
 
     @Override
     protected void init() {
-        int cx = this.width / 2;
-        int btnY = 64;
+        int pad = 16;
+        int rightW = 140;
+        int leftW = this.width - pad * 3 - rightW;
+        int rightX = pad * 2 + leftW;
+        int topY = 24;
+        int topH = this.height - 90;
 
-        // Controls: ⏪ -5s | ⏭ Skip | ⏹ Stop | ⏩ +5s
-        this.addRenderableWidget(Button.builder(Component.literal("⏪ -5s"), b ->
-                sendAction("SHIFT_LYRIC", -5000)).bounds(cx - 130, btnY, 60, 20).build());
+        // Top-Left bottom bar: Skip & Stop next to progress bar
+        int barY = topY + topH - 24;
+        this.addRenderableWidget(Button.builder(Component.literal("⏭"), b ->
+                sendAction("SKIP", 0)).bounds(pad + leftW - 44, barY, 20, 18).build());
+        this.addRenderableWidget(Button.builder(Component.literal("⏹"), b ->
+                sendAction("STOP", 0)).bounds(pad + leftW - 22, barY, 20, 18).build());
 
-        this.addRenderableWidget(Button.builder(Component.literal("⏭ Skip"), b ->
-                sendAction("SKIP", 0)).bounds(cx - 65, btnY, 60, 20).build());
+        // Top-Right Panel: Karaoke & Sync Settings
+        this.addRenderableWidget(Button.builder(Component.literal("⏪ -5s Lyrics"), b ->
+                sendAction("SHIFT_LYRIC", -5000)).bounds(rightX + 8, topY + 24, rightW - 16, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("⏩ +5s Lyrics"), b ->
+                sendAction("SHIFT_LYRIC", 5000)).bounds(rightX + 8, topY + 48, rightW - 16, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Sync Line #1"), b ->
+                sendAction("SEEK_LYRIC", 1)).bounds(rightX + 8, topY + 72, rightW - 16, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Toggle Lyrics"), b ->
+                sendAction("TOGGLE_LYRICS", 0)).bounds(rightX + 8, topY + 96, rightW - 16, 20).build());
 
-        this.addRenderableWidget(Button.builder(Component.literal("⏹ Stop"), b ->
-                sendAction("STOP", 0)).bounds(cx + 5, btnY, 60, 20).build());
+        // Bottom Panel: Search Bar + Play / Karaoke
+        int searchY = this.height - 44;
+        int searchW = this.width - pad * 2 - 120;
+        this.searchBox = new EditBox(this.font, pad + 6, searchY, searchW, 20, Component.literal("Search song..."));
+        this.searchBox.setMaxLength(120);
+        this.addRenderableWidget(this.searchBox);
 
-        this.addRenderableWidget(Button.builder(Component.literal("⏩ +5s"), b ->
-                sendAction("SHIFT_LYRIC", 5000)).bounds(cx + 70, btnY, 60, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("▶ Play"), b -> {
+            String q = this.searchBox.getValue().trim();
+            if (!q.isEmpty()) sendAction("PLAY_QUERY:" + q, 0);
+        }).bounds(pad + searchW + 12, searchY, 50, 20).build());
+
+        this.addRenderableWidget(Button.builder(Component.literal("🎤"), b -> {
+            String q = this.searchBox.getValue().trim();
+            if (!q.isEmpty()) sendAction("KARAOKE_QUERY:" + q, 0);
+        }).bounds(pad + searchW + 66, searchY, 48, 20).build());
     }
 
     private void sendAction(String action, int arg) {
@@ -45,91 +72,103 @@ public class ZetPlayScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         super.extractRenderState(g, mouseX, mouseY, delta);
 
-        int cx = this.width / 2;
+        int pad = 16;
+        int rightW = 140;
+        int leftW = this.width - pad * 3 - rightW;
+        int rightX = pad * 2 + leftW;
+        int topY = 24;
+        int topH = this.height - 90;
+
+        // Header
+        g.text(this.font, "§d♪ ZetPlay §7Player & Karaoke", pad, 8, 0xFFFFFF);
+
+        // Panel backgrounds (Dream Displays style)
+        g.fill(pad, topY, pad + leftW, topY + topH, 0xB0121212);
+        g.fill(rightX, topY, rightX + rightW, topY + topH, 0xB0121212);
+        g.fill(pad, this.height - 58, this.width - pad, this.height - 14, 0xB0121212);
+
+        g.text(this.font, "§7Lyrics & Preview", pad + 8, topY + 6, 0xAAAAAA);
+        g.text(this.font, "§7Karaoke Settings", rightX + 8, topY + 6, 0xAAAAAA);
+        g.text(this.font, "§7Search & Play", pad + 8, this.height - 54, 0xAAAAAA);
+
         ZetPlayNetwork.PlayerStatePayload state = ZetPlayClient.latestState;
-
         String title = (state != null && !state.title().isEmpty()) ? state.title() : "Nothing playing";
-        g.centeredText(this.font, "§d♪ ZetPlay §f- " + title, cx, 22, 0xFFFFFF);
+        g.text(this.font, "§f" + title, pad + 8, topY + 18, 0xFFFFFF);
 
-        if (state != null) {
-            long sec = Math.max(0, state.elapsedMs() / 1000);
-            String timeStr = String.format("%d:%02d  (Lyric shift: %.1fs)", sec / 60, sec % 60, state.lyricShiftMs() / 1000.0);
-            g.centeredText(this.font, "§7" + timeStr, cx, 36, 0xAAAAAA);
-
-            // Spotify-style clickable progress bar (assumes 4:00 max or last lyric timestamp)
-            long totalSec = 240;
-            if (!state.lyricTimes().isEmpty()) {
-                totalSec = Math.max(60, state.lyricTimes().get(state.lyricTimes().size() - 1) / 1000 + 10);
-            }
-            int barW = 260;
-            int barX = cx - barW / 2;
-            int barY = 50;
-            g.fill(barX, barY, barX + barW, barY + 6, 0xFF444444);
-            double ratio = Math.min(1.0, Math.max(0.0, (double) sec / totalSec));
-            g.fill(barX, barY, barX + (int) (barW * ratio), barY + 6, 0xFF1DB954);
-
-            // Lyrics panel
-            int listTop = 98;
-            int listBottom = this.height - 20;
-            g.fill(cx - 160, listTop, cx + 160, listBottom, 0x80000000);
-
+        // Lyrics list inside Top-Left Panel
+        int listTop = topY + 32;
+        int listBottom = topY + topH - 30;
+        if (state == null || state.lyricTexts().isEmpty()) {
+            g.centeredText(this.font, "§7No synced lyrics loaded", pad + leftW / 2, listTop + 20, 0x888888);
+        } else {
             List<String> texts = state.lyricTexts();
             List<Long> times = state.lyricTimes();
-            if (texts.isEmpty()) {
-                g.centeredText(this.font, "§7No synced lyrics loaded", cx, listTop + 20, 0x888888);
-            } else {
-                long effectiveMs = state.elapsedMs() + state.lyricShiftMs();
-                int currentIdx = -1;
-                for (int i = 0; i < times.size(); i++) {
-                    if (times.get(i) <= effectiveMs) currentIdx = i;
-                    else break;
-                }
-
-                int maxRows = (listBottom - listTop - 10) / 14;
-                int start = Math.max(0, Math.min(scrollOffset, Math.max(0, texts.size() - maxRows)));
-                for (int i = start; i < Math.min(texts.size(), start + maxRows); i++) {
-                    int y = listTop + 6 + (i - start) * 14;
-                    boolean isCurrent = (i == currentIdx);
-                    String line = (isCurrent ? "§d▶ §f" : "§7  ") + texts.get(i);
-                    g.text(this.font, line, cx - 150, y, isCurrent ? 0xFFFFFF : 0xAAAAAA);
-                }
+            long effectiveMs = state.elapsedMs() + state.lyricShiftMs();
+            int currentIdx = -1;
+            for (int i = 0; i < times.size(); i++) {
+                if (times.get(i) <= effectiveMs) currentIdx = i;
+                else break;
+            }
+            int maxRows = Math.max(1, (listBottom - listTop) / 13);
+            int start = Math.max(0, Math.min(scrollOffset, Math.max(0, texts.size() - maxRows)));
+            for (int i = start; i < Math.min(texts.size(), start + maxRows); i++) {
+                int y = listTop + (i - start) * 13;
+                boolean isCurrent = (i == currentIdx);
+                g.text(this.font, (isCurrent ? "§d▶ §f" : "§7  ") + texts.get(i), pad + 8, y, isCurrent ? 0xFFFFFF : 0xAAAAAA);
             }
         }
+
+        // Progress bar at bottom of Top-Left Panel
+        long sec = state != null ? Math.max(0, state.elapsedMs() / 1000) : 0;
+        long totalSec = 240;
+        if (state != null && !state.lyricTimes().isEmpty()) {
+            totalSec = Math.max(60, state.lyricTimes().get(state.lyricTimes().size() - 1) / 1000 + 10);
+        }
+        int barX = pad + 8;
+        int barY = topY + topH - 18;
+        int barW = leftW - 60;
+        g.fill(barX, barY, barX + barW, barY + 6, 0xFF444444);
+        double ratio = Math.min(1.0, Math.max(0.0, (double) sec / totalSec));
+        g.fill(barX, barY, barX + (int) (barW * ratio), barY + 6, 0xFF1DB954);
+        String timeStr = String.format("%d:%02d / %d:%02d", sec / 60, sec % 60, totalSec / 60, totalSec % 60);
+        g.centeredText(this.font, "§f" + timeStr, barX + barW / 2, barY - 10, 0xFFFFFF);
     }
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
         ZetPlayNetwork.PlayerStatePayload state = ZetPlayClient.latestState;
-        if (state == null || state.lyricTexts().isEmpty()) return false;
+        if (state == null) return false;
 
-        int cx = this.width / 2;
+        int pad = 16;
+        int rightW = 140;
+        int leftW = this.width - pad * 3 - rightW;
+        int topY = 24;
+        int topH = this.height - 90;
         double mouseX = event.x();
         double mouseY = event.y();
 
         // Click on progress bar to seek backtrack
-        int barW = 260;
-        int barX = cx - barW / 2;
-        int barY = 48;
-        if (mouseX >= barX && mouseX <= barX + barW && mouseY >= barY && mouseY <= barY + 10) {
+        int barX = pad + 8;
+        int barY = topY + topH - 22;
+        int barW = leftW - 60;
+        if (mouseX >= barX && mouseX <= barX + barW && mouseY >= barY && mouseY <= barY + 14) {
             long totalSec = 240;
             if (!state.lyricTimes().isEmpty()) {
                 totalSec = Math.max(60, state.lyricTimes().get(state.lyricTimes().size() - 1) / 1000 + 10);
             }
             double ratio = (mouseX - barX) / barW;
-            int targetSec = (int) Math.round(ratio * totalSec);
-            sendAction("SEEK_TRACK", targetSec);
+            sendAction("SEEK_TRACK", (int) Math.round(ratio * totalSec));
             return true;
         }
 
-        int listTop = 98;
-        int listBottom = this.height - 20;
-
-        if (mouseX >= cx - 160 && mouseX <= cx + 160 && mouseY >= listTop && mouseY <= listBottom) {
-            int maxRows = (listBottom - listTop - 10) / 14;
+        // Click on lyric line to sync
+        int listTop = topY + 32;
+        int listBottom = topY + topH - 30;
+        if (!state.lyricTexts().isEmpty() && mouseX >= pad && mouseX <= pad + leftW && mouseY >= listTop && mouseY <= listBottom) {
+            int maxRows = Math.max(1, (listBottom - listTop) / 13);
             int start = Math.max(0, Math.min(scrollOffset, Math.max(0, state.lyricTexts().size() - maxRows)));
-            int clickedRow = (int) ((mouseY - (listTop + 6)) / 14);
-            int idx = start + clickedRow;
+            int idx = start + (int) ((mouseY - listTop) / 13);
             if (idx >= 0 && idx < state.lyricTexts().size()) {
                 sendAction("SEEK_LYRIC", idx + 1);
                 return true;

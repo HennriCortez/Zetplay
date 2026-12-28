@@ -271,18 +271,22 @@ private void startSendThread() {
                     }
                 }
 
-                long seekSec = 0;
-                while (running) {
-                    ZetPlayAudio.stream(downloaded, seekSec, playQueue, pcm -> pcmQueue.offer(pcm));
-                    long nextSeek = playQueue.getAndClearSeekTarget();
-                    if (nextSeek >= 0 && !playQueue.isStopRequested()) {
-                        playQueue.clearSkip();
-                        pcmQueue.clear();
-                        seekSec = nextSeek;
-                        KaraokeManager.setElapsedMs(seekSec * 1000L);
-                    } else {
-                        break;
+                try {
+                    long seekSec = 0;
+                    while (running) {
+                        ZetPlayAudio.stream(downloaded, seekSec, playQueue, pcm -> pcmQueue.offer(pcm));
+                        long nextSeek = playQueue.getAndClearSeekTarget();
+                        if (nextSeek >= 0 && !playQueue.isStopRequested()) {
+                            playQueue.clearSkip();
+                            pcmQueue.clear();
+                            seekSec = nextSeek;
+                            KaraokeManager.setElapsedMs(seekSec * 1000L);
+                        } else {
+                            break;
+                        }
                     }
+                } finally {
+                    try { java.nio.file.Files.deleteIfExists(downloaded); } catch (Exception ignored) {}
                 }
 
             } catch (Exception e) {

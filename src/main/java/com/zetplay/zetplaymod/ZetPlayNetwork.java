@@ -83,12 +83,26 @@ public class ZetPlayNetwork {
         PayloadTypeRegistry.serverboundPlay().register(PlayerActionPayload.TYPE, PlayerActionPayload.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(PlayerActionPayload.TYPE, (payload, context) -> {
-            context.server().execute(() -> handleAction(payload.action(), payload.arg()));
+            ServerPlayer sender = context.player();
+            context.server().execute(() -> handleAction(sender, payload.action(), payload.arg()));
         });
     }
 
-    private static void handleAction(String action, int arg) {
+    private static void handleAction(ServerPlayer sender, String action, int arg) {
         ZetPlayPlugin plugin = ZetPlayPlugin.INSTANCE;
+        if (action.startsWith("PLAY_QUERY:")) {
+            String q = action.substring("PLAY_QUERY:".length()).trim();
+            if (!q.isEmpty()) ZetPlayCommands.handlePlay(sender, q);
+            return;
+        }
+        if (action.startsWith("KARAOKE_QUERY:")) {
+            String q = action.substring("KARAOKE_QUERY:".length()).trim();
+            if (!q.isEmpty() && plugin != null && plugin.getServerApi() != null) {
+                boolean started = KaraokeManager.enqueueOrStart(plugin.getServerApi(), q, List.of(sender));
+                if (started) ZetPlayCommands.handlePlay(sender, q);
+            }
+            return;
+        }
         switch (action) {
             case "SKIP" -> {
                 if (plugin != null) plugin.playQueue.requestSkip();
@@ -99,6 +113,7 @@ public class ZetPlayNetwork {
             }
             case "SEEK_LYRIC" -> KaraokeManager.seekToLine(arg);
             case "SHIFT_LYRIC" -> KaraokeManager.shiftLyrics(arg / 1000.0);
+            case "TOGGLE_LYRICS" -> KaraokeManager.toggleLyrics(sender.getUUID());
             case "SEEK_TRACK" -> {
                 if (plugin != null) plugin.playQueue.requestSeek(arg);
             }
