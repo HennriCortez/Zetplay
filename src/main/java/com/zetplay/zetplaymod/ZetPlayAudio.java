@@ -133,11 +133,25 @@ public class ZetPlayAudio {
     }
 
     public static java.util.concurrent.Future<Path> prefetch(String query) {
+        return prefetch(query, false);
+    }
+
+    public static java.util.concurrent.Future<Path> prefetch(String query, boolean separateVocals) {
         return java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "zetplay-prefetch");
             t.setDaemon(true);
             return t;
-        }).submit(() -> downloadToTemp(query));
+        }).submit(() -> {
+            Path wav = downloadToTemp(query);
+            if (separateVocals) {
+                Path inst = separateInstrumental(wav);
+                if (inst != null) {
+                    try { Files.deleteIfExists(wav); } catch (Exception ignored) {}
+                    return inst;
+                }
+            }
+            return wav;
+        });
     }
 
     public static boolean stream(

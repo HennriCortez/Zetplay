@@ -276,7 +276,7 @@ private void startSendThread() {
 		ZetPlayMod.LOGGER.info("[ZetPlay] Prefetch candidate: {}", next != null ? next.title() : "none");
                 if (next != null) {
                     prefetchedTrack = next;
-                    prefetchFuture = ZetPlayAudio.prefetch(next.query());
+                    prefetchFuture = ZetPlayAudio.prefetch(next.query(), KaraokeManager.isActive() || !KaraokeManager.getQueue().isEmpty());
                 }
 
                 if (KaraokeManager.isActive()) {
