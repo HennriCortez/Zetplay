@@ -80,26 +80,26 @@ public class ZetPlayScreen extends Screen {
         int topH = this.height - 90;
 
         // Header
-        g.text(this.font, "§d♪ ZetPlay §7Player & Karaoke", pad, 8, 0xFFFFFF);
+        g.text(this.font, "§d♪ ZetPlay §7Player & Karaoke", pad, 8, 0xFFFFFFFF);
 
         // Panel backgrounds (Dream Displays style)
         g.fill(pad, topY, pad + leftW, topY + topH, 0xB0121212);
         g.fill(rightX, topY, rightX + rightW, topY + topH, 0xB0121212);
         g.fill(pad, this.height - 58, this.width - pad, this.height - 14, 0xB0121212);
 
-        g.text(this.font, "§7Lyrics & Preview", pad + 8, topY + 6, 0xAAAAAA);
-        g.text(this.font, "§7Karaoke Settings", rightX + 8, topY + 6, 0xAAAAAA);
-        g.text(this.font, "§7Search & Play", pad + 8, this.height - 54, 0xAAAAAA);
+        g.text(this.font, "§7Lyrics & Preview", pad + 8, topY + 6, 0xFFAAAAAA);
+        g.text(this.font, "§7Karaoke Settings", rightX + 8, topY + 6, 0xFFAAAAAA);
+        g.text(this.font, "§7Search & Play", pad + 8, this.height - 54, 0xFFAAAAAA);
 
         ZetPlayNetwork.PlayerStatePayload state = ZetPlayClient.latestState;
         String title = (state != null && !state.title().isEmpty()) ? state.title() : "Nothing playing";
-        g.text(this.font, "§f" + title, pad + 8, topY + 18, 0xFFFFFF);
+        g.text(this.font, "§f" + title, pad + 8, topY + 18, 0xFFFFFFFF);
 
         // Lyrics list inside Top-Left Panel
         int listTop = topY + 32;
         int listBottom = topY + topH - 30;
         if (state == null || state.lyricTexts().isEmpty()) {
-            g.centeredText(this.font, "§7No synced lyrics loaded", pad + leftW / 2, listTop + 20, 0x888888);
+            g.centeredText(this.font, "§7No synced lyrics loaded", pad + leftW / 2, listTop + 20, 0xFF888888);
         } else {
             List<String> texts = state.lyricTexts();
             List<Long> times = state.lyricTimes();
@@ -114,7 +114,7 @@ public class ZetPlayScreen extends Screen {
             for (int i = start; i < Math.min(texts.size(), start + maxRows); i++) {
                 int y = listTop + (i - start) * 13;
                 boolean isCurrent = (i == currentIdx);
-                g.text(this.font, (isCurrent ? "§d▶ §f" : "§7  ") + texts.get(i), pad + 8, y, isCurrent ? 0xFFFFFF : 0xAAAAAA);
+                g.text(this.font, (isCurrent ? "§d▶ §f" : "§7  ") + texts.get(i), pad + 8, y, isCurrent ? 0xFFFFFFFF : 0xFFAAAAAA);
             }
         }
 
@@ -131,7 +131,7 @@ public class ZetPlayScreen extends Screen {
         double ratio = Math.min(1.0, Math.max(0.0, (double) sec / totalSec));
         g.fill(barX, barY, barX + (int) (barW * ratio), barY + 6, 0xFF1DB954);
         String timeStr = String.format("%d:%02d / %d:%02d", sec / 60, sec % 60, totalSec / 60, totalSec % 60);
-        g.centeredText(this.font, "§f" + timeStr, barX + barW / 2, barY - 10, 0xFFFFFF);
+        g.centeredText(this.font, "§f" + timeStr, barX + barW / 2, barY - 10, 0xFFFFFFFF);
     }
 
     @Override
