@@ -66,6 +66,17 @@ public class ZetPlayPlugin implements VoicechatPlugin {
     private volatile boolean isDownloading = false;
     private volatile String activeTrackTitle = "";
     private volatile long activeDurationMs = 0;
+    private volatile String preparingQuery = "";
+    private volatile String preparingStatus = "";
+
+    public String getPreparingQuery() { return preparingQuery; }
+    public String getPreparingStatus() { return preparingStatus; }
+
+    public static void updateQueueStatus(String query, String status) {
+        if (INSTANCE == null) return;
+        INSTANCE.preparingQuery = query;
+        INSTANCE.preparingStatus = status;
+    }
 
     public long getActiveDurationMs() {
         return activeDurationMs;
@@ -387,16 +398,23 @@ private void startSendThread() {
 
     private Future<PreparedAudio> submitPrepare(String query, boolean isKaraoke) {
         return prepareExecutor.submit(() -> {
-            ZetPlayQueue.Track cur = playQueue.getCurrent();
-            boolean isCurrent = cur != null && cur.query().equals(query);
-            Path wav = ZetPlayAudio.downloadToTemp(query, isCurrent);
-            Path inst = null;
-            if (isKaraoke) {
-                cur = playQueue.getCurrent();
-                isCurrent = cur != null && cur.query().equals(query);
-                inst = ZetPlayAudio.separateInstrumental(wav, isCurrent);
+            try {
+                ZetPlayQueue.Track cur = playQueue.getCurrent();
+                boolean isCurrent = cur != null && cur.query().equals(query);
+                Path wav = ZetPlayAudio.downloadToTemp(query, isCurrent);
+                Path inst = null;
+                if (isKaraoke) {
+                    cur = playQueue.getCurrent();
+                    isCurrent = cur != null && cur.query().equals(query);
+                    inst = ZetPlayAudio.separateInstrumental(wav, isCurrent);
+                }
+                return new PreparedAudio(wav, inst);
+            } finally {
+                if (query.equals(preparingQuery)) {
+                    preparingQuery = "";
+                    preparingStatus = "";
+                }
             }
-            return new PreparedAudio(wav, inst);
         });
     }
 

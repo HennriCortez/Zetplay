@@ -309,12 +309,14 @@ public class ZetPlayNetwork {
         }
         List<String> queueItems = new ArrayList<>();
         if (ZetPlayPlugin.INSTANCE != null) {
+            String prepQ = ZetPlayPlugin.INSTANCE.getPreparingQuery();
+            String prepS = ZetPlayPlugin.INSTANCE.getPreparingStatus();
             for (ZetPlayQueue.Track t : ZetPlayPlugin.INSTANCE.playQueue.snapshot()) {
-                queueItems.add("♪ " + t.title());
+                boolean isK = KaraokeManager.isCurrentOrQueued(t.query());
+                String prefix = isK ? "§d🎤 " : "§b♪ ";
+                String status = (!prepS.isEmpty() && t.query().equals(prepQ)) ? " §e[" + prepS + "]" : "";
+                queueItems.add(prefix + t.title() + status);
             }
-        }
-        for (KaraokeManager.KaraokeEntry k : KaraokeManager.getQueue()) {
-            queueItems.add("🎤 " + k.query() + " (" + k.singerNames() + ")");
         }
         long durationMs = ZetPlayPlugin.INSTANCE != null ? ZetPlayPlugin.INSTANCE.getActiveDurationMs() : 0;
         PlayerStatePayload payload = new PlayerStatePayload(title, paused, elapsedMs, durationMs, lyricShiftMs, texts, times, queueItems);

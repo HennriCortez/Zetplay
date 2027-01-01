@@ -124,13 +124,15 @@ public class ZetPlayScreen extends Screen {
 
         ZetPlayNetwork.PlayerStatePayload state = ZetPlayClient.latestState;
         String rawTitle = (state != null && !state.title().isEmpty()) ? state.title() : "Nothing playing";
-        String title = (state != null && state.paused() ? "§e[PAUSED] §f" : "§f") + rawTitle;
+        String prefix = (state != null && state.paused() ? "§e[PAUSED] §f" : "§f");
+        String clippedTitle = this.font.plainSubstrByWidth(rawTitle, leftW - 24);
+        if (clippedTitle.length() < rawTitle.length()) clippedTitle += "…";
         if (!rawTitle.equals(lastTitle)) {
             lastTitle = rawTitle;
             autoScrollLyrics = true;
             scrollOffset = 0;
         }
-        g.text(this.font, title, pad + 8, topY + 18, 0xFFFFFFFF);
+        g.text(this.font, prefix + clippedTitle, pad + 8, topY + 18, 0xFFFFFFFF);
 
         // Queue list inside Top-Right Panel
         if (state == null || state.queueItems().isEmpty()) {
@@ -139,8 +141,9 @@ public class ZetPlayScreen extends Screen {
             int maxQ = Math.max(1, (topH - 28) / 13);
             for (int i = 0; i < Math.min(state.queueItems().size(), maxQ); i++) {
                 String q = state.queueItems().get(i);
-                String shortQ = q.length() > 18 ? q.substring(0, 17) + "…" : q;
-                g.text(this.font, "§f" + (i + 1) + ". §7" + shortQ, rightX + 8, topY + 22 + i * 13, 0xFFAAAAAA);
+                String shortQ = this.font.plainSubstrByWidth(q, rightW - 28);
+                if (shortQ.length() < q.length()) shortQ += "…";
+                g.text(this.font, "§f" + (i + 1) + ". " + shortQ, rightX + 8, topY + 22 + i * 13, 0xFFFFFFFF);
             }
             if (mouseX >= rightX && mouseX <= rightX + rightW && mouseY >= topY + 22) {
                 int hoveredQ = (mouseY - (topY + 22)) / 13;

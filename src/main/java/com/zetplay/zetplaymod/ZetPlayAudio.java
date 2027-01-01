@@ -86,8 +86,9 @@ public class ZetPlayAudio {
                         throw new InterruptedException("Download cancelled");
                     }
                     var m = pctPattern.matcher(line);
-                    if (reportProgress && m.find()) {
-                        ZetPlayPlugin.updateStatus("Downloading " + m.group(1) + "%");
+                    if (m.find()) {
+                        ZetPlayPlugin.updateQueueStatus(query, "DL " + m.group(1) + "%");
+                        if (reportProgress) ZetPlayPlugin.updateStatus("Downloading " + m.group(1) + "%");
                     }
                 }
             } catch (IOException e) {
@@ -150,8 +151,9 @@ public class ZetPlayAudio {
                         return null;
                     }
                     var m = pctPattern.matcher(line);
-                    if (reportProgress && m.find()) {
-                        ZetPlayPlugin.updateStatus("Removing Vocals " + m.group(1) + "%");
+                    if (m.find()) {
+                        ZetPlayPlugin.updateQueueStatus(inputWav.toString(), "Vocal " + m.group(1) + "%");
+                        if (reportProgress) ZetPlayPlugin.updateStatus("Removing Vocals " + m.group(1) + "%");
                     }
                 }
             }
