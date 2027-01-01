@@ -287,7 +287,16 @@ public class ZetPlayScreen extends Screen {
                     int cxCard = pad + 6 + i * (cardW + 4);
                     if (mouseX >= cxCard && mouseX <= cxCard + cardW) {
                         boolean isKaraoke = mouseX >= cxCard + cardW - 22;
-                        sendAction((isKaraoke ? "KARAOKE_QUERY:" : "PLAY_QUERY:") + search.titles().get(i), 0);
+                        String target = search.titles().get(i);
+                        if (i < search.urls().size()) {
+                            String thumb = search.urls().get(i);
+                            int vi = thumb.indexOf("/vi/");
+                            int mq = thumb.indexOf("/mqdefault.jpg");
+                            if (vi >= 0 && mq > vi + 4) {
+                                target = "https://www.youtube.com/watch?v=" + thumb.substring(vi + 4, mq);
+                            }
+                        }
+                        sendAction((isKaraoke ? "KARAOKE_QUERY:" : "PLAY_QUERY:") + target, 0);
                         return true;
                     }
                 }

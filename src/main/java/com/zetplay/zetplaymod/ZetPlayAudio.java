@@ -33,12 +33,13 @@ public class ZetPlayAudio {
     }
 
     public static String resolveTitle(String query) {
+        String target = (query.startsWith("http://") || query.startsWith("https://")) ? query : "ytsearch1:" + query;
         try {
             Process p = BinaryManager.withPath(new ProcessBuilder(
                 BinaryManager.getYtDlp(),
                 "--no-playlist",
                 "--get-title",
-                "ytsearch1:" + query
+                target
             )).redirectErrorStream(false).start();
 
             try (var br = new java.io.BufferedReader(
@@ -62,6 +63,7 @@ public class ZetPlayAudio {
 
         Path result = tmpDir.resolve(baseName + ".wav");
         int maxAttempts = 6; // 1 initial + 5 retries
+        String target = (query.startsWith("http://") || query.startsWith("https://")) ? query : "ytsearch1:" + query;
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             Process ytdlp = BinaryManager.withPath(new ProcessBuilder(
                 BinaryManager.getYtDlp(),
@@ -72,7 +74,7 @@ public class ZetPlayAudio {
                 "-x",
                 "--audio-format", "wav",
                 "-o", outputTemplate.toString(),
-                "ytsearch1:" + query
+                target
             )).redirectErrorStream(true).start();
 
             try (var br = new java.io.BufferedReader(new java.io.InputStreamReader(ytdlp.getInputStream()))) {
