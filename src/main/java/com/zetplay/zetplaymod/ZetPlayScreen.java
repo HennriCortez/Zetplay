@@ -194,6 +194,22 @@ public class ZetPlayScreen extends Screen {
         }
         g.centeredText(this.font, "§f" + timeStr, barX + barW / 2, barY - 11, 0xFFFFFFFF);
 
+        // Hover tooltip for icon buttons (⏯, 🎤, ⏭, ⏹)
+        int btnY = topY + topH - 24;
+        if (mouseY >= btnY && mouseY <= btnY + 18) {
+            String tip = null;
+            if (mouseX >= pad + leftW - 92 && mouseX <= pad + leftW - 72) tip = "Pause / Resume";
+            else if (mouseX >= pad + leftW - 70 && mouseX <= pad + leftW - 50) tip = "Toggle Vocals";
+            else if (mouseX >= pad + leftW - 48 && mouseX <= pad + leftW - 28) tip = "Skip";
+            else if (mouseX >= pad + leftW - 26 && mouseX <= pad + leftW - 6) tip = "Stop";
+            if (tip != null) {
+                int tw = this.font.width(tip) + 8;
+                int tx = Math.min(mouseX, this.width - tw - 4);
+                g.fill(tx, btnY - 16, tx + tw, btnY - 2, 0xE0000000);
+                g.text(this.font, "§f" + tip, tx + 4, btnY - 13, 0xFFFFFFFF);
+            }
+        }
+
         // Search result cards in bottom panel
         if (isSearching) {
             g.centeredText(this.font, "§eSearching YouTube...", this.width / 2, this.height - 50, 0xFFFFFF55);
