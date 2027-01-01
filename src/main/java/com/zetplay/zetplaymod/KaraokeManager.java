@@ -104,6 +104,11 @@ public class KaraokeManager {
         return currentEntry;
     }
 
+    public static boolean isCurrentOrQueued(String query) {
+        if (currentEntry != null && currentEntry.query().equalsIgnoreCase(query)) return true;
+        return karaokeQueue.stream().anyMatch(k -> k.query().equalsIgnoreCase(query));
+    }
+
     public static List<KaraokeEntry> getQueue() {
         return new ArrayList<>(karaokeQueue);
     }

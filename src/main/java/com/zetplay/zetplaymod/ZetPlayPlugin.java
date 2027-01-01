@@ -51,6 +51,17 @@ public class ZetPlayPlugin implements VoicechatPlugin {
 
     private Thread sendThread;
     private Thread playThread;
+    private record PreparedAudio(Path original, Path instrumental) {}
+
+    private final java.util.concurrent.ExecutorService prepareExecutor =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "zetplay-prepare");
+                t.setDaemon(true);
+                return t;
+            });
+    private final java.util.Map<ZetPlayQueue.Track, Future<PreparedAudio>> preparedMap =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     private volatile boolean running = false;
     private volatile boolean isDownloading = false;
     private volatile String activeTrackTitle = "";
@@ -236,9 +247,6 @@ private void startSendThread() {
 
     private void startPlayThread() {
     playThread = new Thread(() -> {
-        Future<Path> prefetchFuture = null;
-        ZetPlayQueue.Track prefetchedTrack = null;
-
         while (running) {
             ZetPlayQueue.Track track = playQueue.poll();
             if (track == null) {
@@ -261,46 +269,28 @@ private void startSendThread() {
             try {
                 isDownloading = true;
                 net.minecraft.server.MinecraftServer srvNow = ZetPlayCommands.getServer();
-                if (srvNow != null) {
-                    ZetPlayNetwork.broadcastState(srvNow, "§e[Downloading...] §f" + track.title(), false, 0, 0, java.util.Collections.emptyList());
+                Future<PreparedAudio> prepFuture = preparedMap.remove(track);
+                if (prepFuture == null) {
+                    boolean isKaraoke = KaraokeManager.isCurrentOrQueued(track.query());
+                    prepFuture = submitPrepare(track.query(), isKaraoke);
                 }
-                Path downloaded;
+                if (!prepFuture.isDone() && srvNow != null) {
+                    ZetPlayNetwork.broadcastState(srvNow, "§e[Preparing...] §f" + track.title(), false, 0, 0, java.util.Collections.emptyList());
+                }
+                PreparedAudio prep = prepFuture.get();
+                Path downloaded = prep.original();
+                Path instrumental = prep.instrumental();
 
-                boolean alreadySeparated = false;
-                // Use prefetched file if it's for this track
-                if (prefetchFuture != null && track.equals(prefetchedTrack)) {
-                    downloaded = prefetchFuture.get(); // already done or nearly done
-                    alreadySeparated = KaraokeManager.isActive();
-                    prefetchFuture = null;
-                    prefetchedTrack = null;
-                } else {
-                    // Cancel stale prefetch and download normally
-                    if (prefetchFuture != null) { prefetchFuture.cancel(true); prefetchFuture = null; }
-                    downloaded = ZetPlayAudio.prefetch(track.query()).get();
-                }
                 isDownloading = false;
                 activeDurationMs = ZetPlayAudio.getWavDurationMs(downloaded);
 
-                // Kick off prefetch for next track while this one plays
-		ZetPlayQueue.Track next = playQueue.snapshot().stream().findFirst().orElse(null);
-		ZetPlayMod.LOGGER.info("[ZetPlay] Prefetch candidate: {}", next != null ? next.title() : "none");
-                if (next != null) {
-                    prefetchedTrack = next;
-                    boolean nextIsKaraoke = KaraokeManager.getQueue().stream()
-                            .anyMatch(k -> k.query().equalsIgnoreCase(next.query()));
-                    prefetchFuture = ZetPlayAudio.prefetch(next.query(), nextIsKaraoke);
-                }
-
-                Path instrumental = null;
                 if (KaraokeManager.isActive()) {
                     KaraokeManager.setVocalsEnabled(false);
-                    if (!alreadySeparated) {
+                    if (instrumental == null) {
                         if (srvNow != null) {
                             ZetPlayNetwork.broadcastState(srvNow, "§e[Removing Vocals...] §f" + track.title(), false, 0, 0, java.util.Collections.emptyList());
                         }
-                        instrumental = ZetPlayAudio.separateInstrumental(downloaded);
-                    } else {
-                        instrumental = downloaded;
+                        instrumental = ZetPlayAudio.separateInstrumental(downloaded, true);
                     }
                     for (int i = 3; i >= 1; i--) {
                         if (playQueue.isSkipRequested() || playQueue.isStopRequested()) break;
@@ -354,7 +344,7 @@ private void startSendThread() {
                 }
             }
 
-            if (KaraokeManager.isActive() && !playQueue.isSkipRequested()) {
+            if (KaraokeManager.isActive() && !playQueue.isStopRequested()) {
                 KaraokeManager.pollNext(serverApi);
             } else if (!KaraokeManager.isActive()) {
                 KaraokeManager.clearPlayLyrics();
@@ -362,7 +352,8 @@ private void startSendThread() {
 
             playQueue.setCurrent(null);
             if (playQueue.isStopRequested()) {
-                if (prefetchFuture != null) { prefetchFuture.cancel(true); prefetchFuture = null; }
+                preparedMap.values().forEach(f -> f.cancel(true));
+                preparedMap.clear();
                 playQueue.clear();
                 playQueue.clearStop();
             }
@@ -373,11 +364,30 @@ private void startSendThread() {
     playThread.setDaemon(true);
     playThread.start();
 }
+
+    private Future<PreparedAudio> submitPrepare(String query, boolean isKaraoke) {
+        return prepareExecutor.submit(() -> {
+            ZetPlayQueue.Track cur = playQueue.getCurrent();
+            boolean isCurrent = cur != null && cur.query().equals(query);
+            Path wav = ZetPlayAudio.downloadToTemp(query, isCurrent);
+            Path inst = null;
+            if (isKaraoke) {
+                cur = playQueue.getCurrent();
+                isCurrent = cur != null && cur.query().equals(query);
+                inst = ZetPlayAudio.separateInstrumental(wav, isCurrent);
+            }
+            return new PreparedAudio(wav, inst);
+        });
+    }
+
     // ── Public API for ChatCommandListener ────────────────────────────────────
 
     /** Enqueue a new track. Returns position in queue (1 = now playing next). */
     public int enqueue(String query, String resolvedTitle) {
-        playQueue.add(new ZetPlayQueue.Track(resolvedTitle, query));
+        ZetPlayQueue.Track track = new ZetPlayQueue.Track(resolvedTitle, query);
+        boolean isKaraoke = KaraokeManager.isCurrentOrQueued(query);
+        preparedMap.put(track, submitPrepare(query, isKaraoke));
+        playQueue.add(track);
         return playQueue.size();
     }
 

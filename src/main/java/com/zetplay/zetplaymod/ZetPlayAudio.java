@@ -54,7 +54,7 @@ public class ZetPlayAudio {
         }
     }
 
-    private static Path downloadToTemp(String query, boolean reportProgress) throws IOException, InterruptedException {
+    public static Path downloadToTemp(String query, boolean reportProgress) throws IOException, InterruptedException {
         Path tmpDir = Paths.get(System.getProperty("java.io.tmpdir"), "zetplay");
         Files.createDirectories(tmpDir);
 

@@ -184,12 +184,7 @@ public class ZetPlayCommands {
                         ZetPlayPlugin plugin = ZetPlayPlugin.INSTANCE;
                         if (plugin == null || plugin.getServerApi() == null) return 0;
                         plugin.playQueue.requestSkip();
-                        KaraokeManager.KaraokeEntry next = KaraokeManager.pollNext(plugin.getServerApi());
-                        if (next != null) {
-                            context.getSource().sendSuccess(() -> Component.literal("§d[ZetPlay] Skipping to next karaoke: §f" + next.query() + " §7(" + next.singerNames() + ")"), false);
-                        } else {
-                            context.getSource().sendSuccess(() -> Component.literal("§e[ZetPlay] Karaoke queue finished."), false);
-                        }
+                        context.getSource().sendSuccess(() -> Component.literal("§d[ZetPlay] Skipping karaoke track..."), false);
                         return 1;
                     })
                 )
