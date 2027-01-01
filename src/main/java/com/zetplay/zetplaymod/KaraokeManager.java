@@ -119,7 +119,8 @@ public class KaraokeManager {
      */
     public static boolean enqueueOrStart(VoicechatServerApi serverApi, String query, List<ServerPlayer> singerPlayers) {
         KaraokeEntry entry = new KaraokeEntry(query, List.copyOf(singerPlayers));
-        if (!active && currentEntry == null) {
+        boolean playerIdle = ZetPlayPlugin.INSTANCE == null || ZetPlayPlugin.INSTANCE.playQueue.getCurrent() == null;
+        if (!active && currentEntry == null && playerIdle) {
             startSession(serverApi, singerPlayers);
             currentEntry = entry;
             fetchLyricsAsync(entry.query());

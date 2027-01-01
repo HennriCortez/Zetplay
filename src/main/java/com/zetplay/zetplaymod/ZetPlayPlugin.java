@@ -261,7 +261,9 @@ private void startSendThread() {
             playQueue.clearSkip();
             playQueue.clearStop();
             ZetPlayMod.LOGGER.info("[ZetPlay] Now playing: {}", track.title());
-            if (!KaraokeManager.isActive()) {
+            if (!KaraokeManager.isActive() && KaraokeManager.isCurrentOrQueued(track.query())) {
+                KaraokeManager.pollNext(serverApi);
+            } else if (!KaraokeManager.isActive()) {
                 String lyricsQuery = track.query().startsWith("http") ? track.title() : track.query();
                 KaraokeManager.fetchLyricsForPlay(lyricsQuery);
             }
