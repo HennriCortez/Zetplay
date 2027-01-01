@@ -81,11 +81,21 @@ public class ZetPlayAudio {
                 String line;
                 var pctPattern = java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?)%");
                 while ((line = br.readLine()) != null) {
+                    if (Thread.currentThread().isInterrupted()) {
+                        ytdlp.destroyForcibly();
+                        throw new InterruptedException("Download cancelled");
+                    }
                     var m = pctPattern.matcher(line);
                     if (reportProgress && m.find()) {
                         ZetPlayPlugin.updateStatus("Downloading " + m.group(1) + "%");
                     }
                 }
+            } catch (IOException e) {
+                if (Thread.currentThread().isInterrupted()) {
+                    ytdlp.destroyForcibly();
+                    throw new InterruptedException("Download cancelled");
+                }
+                throw e;
             }
 
             boolean finished = ytdlp.waitFor(ZetPlayConfig.get().downloadTimeoutSeconds, TimeUnit.SECONDS);
@@ -135,6 +145,10 @@ public class ZetPlayAudio {
                 String line;
                 var pctPattern = java.util.regex.Pattern.compile("(\\d+)%");
                 while ((line = br.readLine()) != null) {
+                    if (Thread.currentThread().isInterrupted()) {
+                        p.destroyForcibly();
+                        return null;
+                    }
                     var m = pctPattern.matcher(line);
                     if (reportProgress && m.find()) {
                         ZetPlayPlugin.updateStatus("Removing Vocals " + m.group(1) + "%");

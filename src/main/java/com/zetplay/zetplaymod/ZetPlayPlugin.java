@@ -234,6 +234,10 @@ private void startSendThread() {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;
+            } catch (java.util.concurrent.CancellationException ce) {
+                isDownloading = false;
+                activeDurationMs = 0;
+                ZetPlayMod.LOGGER.info("[ZetPlay] Skipped '{}' while preparing.", track.title());
             } catch (Exception e) {
                 ZetPlayMod.LOGGER.error("[ZetPlay] Send thread error", e);
             }
@@ -278,6 +282,16 @@ private void startSendThread() {
                 }
                 if (!prepFuture.isDone() && srvNow != null) {
                     ZetPlayNetwork.broadcastState(srvNow, "§e[Preparing...] §f" + track.title(), false, 0, 0, java.util.Collections.emptyList());
+                }
+                while (!prepFuture.isDone()) {
+                    if (playQueue.isSkipRequested() || playQueue.isStopRequested()) {
+                        prepFuture.cancel(true);
+                        break;
+                    }
+                    Thread.sleep(100);
+                }
+                if (playQueue.isSkipRequested() || playQueue.isStopRequested()) {
+                    throw new java.util.concurrent.CancellationException("Skipped while preparing");
                 }
                 PreparedAudio prep = prepFuture.get();
                 Path downloaded = prep.original();
@@ -335,6 +349,10 @@ private void startSendThread() {
                     }
                 }
 
+            } catch (java.util.concurrent.CancellationException ce) {
+                isDownloading = false;
+                activeDurationMs = 0;
+                ZetPlayMod.LOGGER.info("[ZetPlay] Skipped '{}' while preparing.", track.title());
             } catch (Exception e) {
                 isDownloading = false;
                 activeDurationMs = 0;
