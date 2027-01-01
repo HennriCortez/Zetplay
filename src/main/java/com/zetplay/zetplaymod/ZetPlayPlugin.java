@@ -53,6 +53,11 @@ public class ZetPlayPlugin implements VoicechatPlugin {
     private volatile boolean running = false;
     private volatile boolean isDownloading = false;
     private volatile String activeTrackTitle = "";
+    private volatile long activeDurationMs = 0;
+
+    public long getActiveDurationMs() {
+        return activeDurationMs;
+    }
 
     public boolean isDownloading() {
         return isDownloading;
@@ -272,6 +277,7 @@ private void startSendThread() {
                     downloaded = ZetPlayAudio.prefetch(track.query()).get();
                 }
                 isDownloading = false;
+                activeDurationMs = ZetPlayAudio.getWavDurationMs(downloaded);
 
                 // Kick off prefetch for next track while this one plays
 		ZetPlayQueue.Track next = playQueue.snapshot().stream().findFirst().orElse(null);
@@ -326,6 +332,7 @@ private void startSendThread() {
                         }
                     }
                 } finally {
+                    activeDurationMs = 0;
                     try { java.nio.file.Files.deleteIfExists(downloaded); } catch (Exception ignored) {}
                     if (instrumental != null) {
                         try { java.nio.file.Files.deleteIfExists(instrumental); } catch (Exception ignored) {}
@@ -334,6 +341,7 @@ private void startSendThread() {
 
             } catch (Exception e) {
                 isDownloading = false;
+                activeDurationMs = ZetPlayAudio.getWavDurationMs(downloaded);
                 ZetPlayMod.LOGGER.error("[ZetPlay] Play error: {}", e.getMessage());
                 net.minecraft.server.MinecraftServer srv = ZetPlayCommands.getServer();
                 if (srv != null) {

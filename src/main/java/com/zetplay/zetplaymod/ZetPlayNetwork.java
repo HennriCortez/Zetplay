@@ -19,6 +19,7 @@ public class ZetPlayNetwork {
             String title,
             boolean paused,
             long elapsedMs,
+            long durationMs,
             long lyricShiftMs,
             List<String> lyricTexts,
             List<Long> lyricTimes,
@@ -33,6 +34,7 @@ public class ZetPlayNetwork {
                             ByteBufCodecs.STRING_UTF8.encode(buf, val.title());
                             ByteBufCodecs.BOOL.encode(buf, val.paused());
                             ByteBufCodecs.VAR_LONG.encode(buf, val.elapsedMs());
+                            ByteBufCodecs.VAR_LONG.encode(buf, val.durationMs());
                             ByteBufCodecs.VAR_LONG.encode(buf, val.lyricShiftMs());
                             ByteBufCodecs.VAR_INT.encode(buf, val.lyricTexts().size());
                             for (int i = 0; i < val.lyricTexts().size(); i++) {
@@ -48,6 +50,7 @@ public class ZetPlayNetwork {
                             String title = ByteBufCodecs.STRING_UTF8.decode(buf);
                             boolean paused = ByteBufCodecs.BOOL.decode(buf);
                             long elapsedMs = ByteBufCodecs.VAR_LONG.decode(buf);
+                            long durationMs = ByteBufCodecs.VAR_LONG.decode(buf);
                             long lyricShiftMs = ByteBufCodecs.VAR_LONG.decode(buf);
                             int count = ByteBufCodecs.VAR_INT.decode(buf);
                             List<String> texts = new ArrayList<>(count);
@@ -61,7 +64,7 @@ public class ZetPlayNetwork {
                             for (int i = 0; i < qCount; i++) {
                                 queueItems.add(ByteBufCodecs.STRING_UTF8.decode(buf));
                             }
-                            return new PlayerStatePayload(title, paused, elapsedMs, lyricShiftMs, texts, times, queueItems);
+                            return new PlayerStatePayload(title, paused, elapsedMs, durationMs, lyricShiftMs, texts, times, queueItems);
                         }
                 );
 
@@ -309,7 +312,8 @@ public class ZetPlayNetwork {
         for (KaraokeManager.KaraokeEntry k : KaraokeManager.getQueue()) {
             queueItems.add("🎤 " + k.query() + " (" + k.singerNames() + ")");
         }
-        PlayerStatePayload payload = new PlayerStatePayload(title, paused, elapsedMs, lyricShiftMs, texts, times, queueItems);
+        long durationMs = ZetPlayPlugin.INSTANCE != null ? ZetPlayPlugin.INSTANCE.getActiveDurationMs() : 0;
+        PlayerStatePayload payload = new PlayerStatePayload(title, paused, elapsedMs, durationMs, lyricShiftMs, texts, times, queueItems);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (ServerPlayNetworking.canSend(p, PlayerStatePayload.TYPE)) {
                 ServerPlayNetworking.send(p, payload);

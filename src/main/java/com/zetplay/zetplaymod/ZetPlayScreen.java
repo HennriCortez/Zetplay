@@ -173,7 +173,9 @@ public class ZetPlayScreen extends Screen {
         // Progress bar at bottom of Top-Left Panel
         long sec = state != null ? Math.max(0, state.elapsedMs() / 1000) : 0;
         long totalSec = 240;
-        if (state != null && !state.lyricTimes().isEmpty()) {
+        if (state != null && state.durationMs() > 0) {
+            totalSec = Math.max(1, state.durationMs() / 1000);
+        } else if (state != null && !state.lyricTimes().isEmpty()) {
             totalSec = Math.max(60, state.lyricTimes().get(state.lyricTimes().size() - 1) / 1000 + 10);
         }
         int barX = pad + 8;
@@ -220,6 +222,17 @@ public class ZetPlayScreen extends Screen {
                     boolean hoverKaraoke = hovered && mouseX >= cxCard + cardW - 22;
                     g.text(this.font, (hovered && !hoverKaraoke ? "§a§l" : "§a") + "▶ Play", cxCard + 4, cardsY + 41, 0xFF55FF55);
                     g.text(this.font, (hoverKaraoke ? "§d§l" : "§d") + "🎤", cxCard + cardW - 16, cardsY + 41, 0xFFFF55FF);
+                }
+                for (int i = 0; i < cardCount; i++) {
+                    int cxCard = pad + 6 + i * (cardW + 4);
+                    if (mouseX >= cxCard && mouseX <= cxCard + cardW && mouseY >= cardsY && mouseY <= cardsY + 52) {
+                        String fullTitle = search.titles().get(i) + (search.durations().get(i).isEmpty() ? "" : " (" + search.durations().get(i) + ")");
+                        int tw = this.font.width(fullTitle) + 8;
+                        int tx = Math.min(mouseX, this.width - tw - 4);
+                        g.fill(tx, cardsY - 16, tx + tw, cardsY - 2, 0xE0000000);
+                        g.text(this.font, "§f" + fullTitle, tx + 4, cardsY - 13, 0xFFFFFFFF);
+                        break;
+                    }
                 }
             }
         }
@@ -270,7 +283,9 @@ public class ZetPlayScreen extends Screen {
         int barW = leftW - 106;
         if (mouseX >= barX && mouseX <= barX + barW && mouseY >= barY && mouseY <= barY + 14) {
             long totalSec = 240;
-            if (!state.lyricTimes().isEmpty()) {
+            if (state.durationMs() > 0) {
+                totalSec = Math.max(1, state.durationMs() / 1000);
+            } else if (!state.lyricTimes().isEmpty()) {
                 totalSec = Math.max(60, state.lyricTimes().get(state.lyricTimes().size() - 1) / 1000 + 10);
             }
             double ratio = (mouseX - barX) / barW;
@@ -302,6 +317,10 @@ public class ZetPlayScreen extends Screen {
                 isSearching = true;
                 sendAction("SEARCH_QUERY:" + q, 0);
             }
+            return true;
+        }
+        if ((this.searchBox == null || !this.searchBox.isFocused()) && event.key() == InputConstants.KEY_Z) {
+            this.onClose();
             return true;
         }
         return super.keyPressed(event);

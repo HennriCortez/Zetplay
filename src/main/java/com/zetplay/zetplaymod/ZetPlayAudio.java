@@ -19,6 +19,19 @@ public class ZetPlayAudio {
     public static int getFrameBytes() { return getFrameSamples() * 2; }
     private static final long FRAME_DURATION_MS = 20;
 
+    public static long getWavDurationMs(Path wav) {
+        try {
+            var format = javax.sound.sampled.AudioSystem.getAudioFileFormat(wav.toFile());
+            long frames = format.getFrameLength();
+            float frameRate = format.getFormat().getFrameRate();
+            if (frames > 0 && frameRate > 0) {
+                return (long) ((frames / frameRate) * 1000.0);
+            }
+        } catch (Exception ignored) {
+        }
+        return 0;
+    }
+
     public static String resolveTitle(String query) {
         try {
             Process p = BinaryManager.withPath(new ProcessBuilder(
