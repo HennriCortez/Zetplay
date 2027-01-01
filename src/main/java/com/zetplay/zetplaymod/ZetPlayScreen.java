@@ -32,6 +32,8 @@ public class ZetPlayScreen extends Screen {
     private static final Map<String, Identifier> thumbnailCache = new ConcurrentHashMap<>();
     private static final Set<String> thumbnailLoading = ConcurrentHashMap.newKeySet();
     private int scrollOffset = 0;
+    private boolean autoScrollLyrics = true;
+    private String lastTitle = "";
     private EditBox searchBox;
 
     public ZetPlayScreen() {
@@ -56,12 +58,18 @@ public class ZetPlayScreen extends Screen {
         this.addRenderableWidget(Button.builder(Component.literal("⏹"), b ->
                 sendAction("STOP", 0)).bounds(pad + leftW - 26, barY, 20, 18).build());
 
-        // Bottom Panel: Search Bar + Search / Play / Karaoke
+        // Bottom Panel: Search Bar + Clear / Search / Play / Karaoke
         int searchY = this.height - 96;
-        int searchW = this.width - pad * 2 - 154;
+        int searchW = this.width - pad * 2 - 178;
         this.searchBox = new EditBox(this.font, pad + 6, searchY, searchW, 20, Component.literal("Search song..."));
         this.searchBox.setMaxLength(120);
         this.addRenderableWidget(this.searchBox);
+
+        this.addRenderableWidget(Button.builder(Component.literal("✕"), b -> {
+            this.searchBox.setValue("");
+            ZetPlayClient.latestSearch = null;
+            isSearching = false;
+        }).bounds(pad + searchW + 10, searchY, 20, 20).build());
 
         this.addRenderableWidget(Button.builder(Component.literal("🔍"), b -> {
             String q = this.searchBox.getValue().trim();
@@ -69,17 +77,17 @@ public class ZetPlayScreen extends Screen {
                 isSearching = true;
                 sendAction("SEARCH_QUERY:" + q, 0);
             }
-        }).bounds(pad + searchW + 10, searchY, 26, 20).build());
+        }).bounds(pad + searchW + 34, searchY, 26, 20).build());
 
         this.addRenderableWidget(Button.builder(Component.literal("▶ Play"), b -> {
             String q = this.searchBox.getValue().trim();
             if (!q.isEmpty()) sendAction("PLAY_QUERY:" + q, 0);
-        }).bounds(pad + searchW + 40, searchY, 50, 20).build());
+        }).bounds(pad + searchW + 64, searchY, 50, 20).build());
 
         this.addRenderableWidget(Button.builder(Component.literal("🎤"), b -> {
             String q = this.searchBox.getValue().trim();
             if (!q.isEmpty()) sendAction("KARAOKE_QUERY:" + q, 0);
-        }).bounds(pad + searchW + 94, searchY, 48, 20).build());
+        }).bounds(pad + searchW + 118, searchY, 48, 20).build());
     }
 
     private void sendAction(String action, int arg) {
@@ -113,6 +121,11 @@ public class ZetPlayScreen extends Screen {
 
         ZetPlayNetwork.PlayerStatePayload state = ZetPlayClient.latestState;
         String title = (state != null && !state.title().isEmpty()) ? state.title() : "Nothing playing";
+        if (!title.equals(lastTitle)) {
+            lastTitle = title;
+            autoScrollLyrics = true;
+            scrollOffset = 0;
+        }
         g.text(this.font, "§f" + title, pad + 8, topY + 18, 0xFFFFFFFF);
 
         // Queue list inside Top-Right Panel
@@ -142,6 +155,9 @@ public class ZetPlayScreen extends Screen {
                 else break;
             }
             int maxRows = Math.max(1, (listBottom - listTop) / 13);
+            if (autoScrollLyrics && currentIdx >= 0) {
+                scrollOffset = Math.max(0, Math.min(currentIdx - maxRows / 2, Math.max(0, texts.size() - maxRows)));
+            }
             int start = Math.max(0, Math.min(scrollOffset, Math.max(0, texts.size() - maxRows)));
             for (int i = start; i < Math.min(texts.size(), start + maxRows); i++) {
                 int y = listTop + (i - start) * 13;
@@ -161,22 +177,32 @@ public class ZetPlayScreen extends Screen {
         int barW = leftW - 84;
         g.fill(barX, barY, barX + barW, barY + 6, 0xFF444444);
         double ratio = Math.min(1.0, Math.max(0.0, (double) sec / totalSec));
-        g.fill(barX, barY, barX + (int) (barW * ratio), barY + 6, 0xFF1DB954);
+        int fillW = (int) (barW * ratio);
+        g.fill(barX, barY, barX + fillW, barY + 6, 0xFF1DB954);
+        g.fill(barX + fillW - 2, barY - 2, barX + fillW + 2, barY + 8, 0xFFFFFFFF);
+
         String timeStr = String.format("%d:%02d / %d:%02d", sec / 60, sec % 60, totalSec / 60, totalSec % 60);
-        g.centeredText(this.font, "§f" + timeStr, barX + barW / 2, barY - 10, 0xFFFFFFFF);
+        if (mouseX >= barX && mouseX <= barX + barW && mouseY >= barY - 4 && mouseY <= barY + 10) {
+            long hoverSec = Math.round(((double) (mouseX - barX) / barW) * totalSec);
+            timeStr = String.format("§eSeek %d:%02d §7/ %d:%02d", hoverSec / 60, hoverSec % 60, totalSec / 60, totalSec % 60);
+        }
+        g.centeredText(this.font, "§f" + timeStr, barX + barW / 2, barY - 11, 0xFFFFFFFF);
 
         // Search result cards in bottom panel
         if (isSearching) {
             g.centeredText(this.font, "§eSearching YouTube...", this.width / 2, this.height - 50, 0xFFFFFF55);
         } else {
             ZetPlayNetwork.SearchResultsPayload search = ZetPlayClient.latestSearch;
-            if (search != null && !search.titles().isEmpty()) {
+            if (search != null && search.titles().isEmpty()) {
+                g.centeredText(this.font, "§cNo results found", this.width / 2, this.height - 50, 0xFFFF5555);
+            } else if (search != null && !search.titles().isEmpty()) {
                 int cardsY = this.height - 70;
                 int cardCount = Math.min(5, search.titles().size());
                 int cardW = (this.width - pad * 2 - 12 - (cardCount - 1) * 4) / cardCount;
                 for (int i = 0; i < cardCount; i++) {
                     int cxCard = pad + 6 + i * (cardW + 4);
-                    g.fill(cxCard, cardsY, cxCard + cardW, cardsY + 52, 0xCC222222);
+                    boolean hovered = mouseX >= cxCard && mouseX <= cxCard + cardW && mouseY >= cardsY && mouseY <= cardsY + 52;
+                    g.fill(cxCard, cardsY, cxCard + cardW, cardsY + 52, hovered ? 0xCC333333 : 0xCC222222);
 
                     String thumbUrl = i < search.urls().size() ? search.urls().get(i) : "";
                     Identifier texId = getOrLoadThumbnail(thumbUrl);
@@ -187,8 +213,9 @@ public class ZetPlayScreen extends Screen {
                     String t = search.titles().get(i);
                     if (t.length() > 16) t = t.substring(0, 15) + "…";
                     g.text(this.font, "§f" + t, cxCard + 4, cardsY + 30, 0xFFFFFFFF);
-                    g.text(this.font, "§a▶ Play", cxCard + 4, cardsY + 41, 0xFF55FF55);
-                    g.text(this.font, "§d🎤", cxCard + cardW - 16, cardsY + 41, 0xFFFF55FF);
+                    boolean hoverKaraoke = hovered && mouseX >= cxCard + cardW - 22;
+                    g.text(this.font, (hovered && !hoverKaraoke ? "§a§l" : "§a") + "▶ Play", cxCard + 4, cardsY + 41, 0xFF55FF55);
+                    g.text(this.font, (hoverKaraoke ? "§d§l" : "§d") + "🎤", cxCard + cardW - 16, cardsY + 41, 0xFFFF55FF);
                 }
             }
         }
@@ -272,6 +299,7 @@ public class ZetPlayScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        autoScrollLyrics = false;
         scrollOffset = Math.max(0, scrollOffset - (int) Math.signum(verticalAmount) * 2);
         return true;
     }
