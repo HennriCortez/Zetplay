@@ -10,6 +10,7 @@ import de.maxhenkel.voicechat.api.audiochannel.StaticAudioChannel;
 import de.maxhenkel.voicechat.api.events.MicrophonePacketEvent;
 import de.maxhenkel.voicechat.api.opus.OpusDecoder;
 import de.maxhenkel.voicechat.api.opus.OpusEncoder;
+import de.maxhenkel.voicechat.api.opus.OpusEncoderMode;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -92,7 +93,7 @@ public class KaraokeManager {
 
     public static void init(VoicechatServerApi serverApi, StaticAudioChannel audienceChannel, String categoryId) {
         mainChannel = audienceChannel;
-        singerEncoder = serverApi.createEncoder();
+        singerEncoder = serverApi.createEncoder(OpusEncoderMode.AUDIO);
         singerChannel = serverApi.createStaticAudioChannel(SINGER_CHANNEL_ID);
         if (singerChannel != null) {
             singerChannel.setCategory(categoryId);

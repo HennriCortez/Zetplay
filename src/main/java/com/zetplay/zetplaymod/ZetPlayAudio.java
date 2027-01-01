@@ -120,7 +120,7 @@ public class ZetPlayAudio {
             Path outDir = inputWav.getParent();
             String model = KaraokeManager.isKeepBackingVocals()
                     ? "UVR_MDXNET_KARA_2.onnx"
-                    : "UVR-MDX-NET-Inst_HQ_3.onnx";
+                    : "UVR-MDX-NET-Inst_HQ_5.onnx";
             Process p = BinaryManager.withPath(new ProcessBuilder(
                     sepCmd,
                     "-m", model,

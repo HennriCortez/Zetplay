@@ -12,6 +12,7 @@ import de.maxhenkel.voicechat.api.events.PlayerDisconnectedEvent;
 import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
 import de.maxhenkel.voicechat.api.events.VoicechatServerStoppedEvent;
 import de.maxhenkel.voicechat.api.opus.OpusEncoder;
+import de.maxhenkel.voicechat.api.opus.OpusEncoderMode;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.concurrent.Future;
@@ -123,7 +124,7 @@ public class ZetPlayPlugin implements VoicechatPlugin {
 
     private void onServerStarted(VoicechatServerStartedEvent event) {
         serverApi = event.getVoicechat();
-        encoder   = api.createEncoder();
+        encoder   = api.createEncoder(OpusEncoderMode.AUDIO);
 
         // Register a dedicated volume category so "ZetPlay" gets its own
         // slider in the client's voice chat volume mixer, instead of being
