@@ -343,7 +343,7 @@ private void startSendThread() {
 
             } catch (Exception e) {
                 isDownloading = false;
-                activeDurationMs = ZetPlayAudio.getWavDurationMs(downloaded);
+                activeDurationMs = 0;
                 ZetPlayMod.LOGGER.error("[ZetPlay] Play error: {}", e.getMessage());
                 net.minecraft.server.MinecraftServer srv = ZetPlayCommands.getServer();
                 if (srv != null) {
