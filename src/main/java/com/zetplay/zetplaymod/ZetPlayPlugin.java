@@ -245,10 +245,6 @@ private void startSendThread() {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;
-            } catch (java.util.concurrent.CancellationException ce) {
-                isDownloading = false;
-                activeDurationMs = 0;
-                ZetPlayMod.LOGGER.info("[ZetPlay] Skipped '{}' while preparing.", track.title());
             } catch (Exception e) {
                 ZetPlayMod.LOGGER.error("[ZetPlay] Send thread error", e);
             }
