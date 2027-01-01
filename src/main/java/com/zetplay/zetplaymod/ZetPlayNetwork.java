@@ -314,8 +314,8 @@ public class ZetPlayNetwork {
             for (ZetPlayQueue.Track t : ZetPlayPlugin.INSTANCE.playQueue.snapshot()) {
                 boolean isK = KaraokeManager.isCurrentOrQueued(t.query());
                 String prefix = isK ? "§d🎤 " : "§b♪ ";
-                String status = (!prepS.isEmpty() && t.query().equals(prepQ)) ? " §e[" + prepS + "]" : "";
-                queueItems.add(prefix + t.title() + status);
+                String status = (!prepS.isEmpty() && t.query().equals(prepQ)) ? "§e[" + prepS + "] " : "";
+                queueItems.add(prefix + status + (isK ? "§d" : "§b") + t.title());
             }
         }
         long durationMs = ZetPlayPlugin.INSTANCE != null ? ZetPlayPlugin.INSTANCE.getActiveDurationMs() : 0;

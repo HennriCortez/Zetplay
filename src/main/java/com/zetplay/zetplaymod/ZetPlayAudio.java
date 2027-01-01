@@ -152,7 +152,9 @@ public class ZetPlayAudio {
                     }
                     var m = pctPattern.matcher(line);
                     if (m.find()) {
-                        ZetPlayPlugin.updateQueueStatus(inputWav.toString(), "Vocal " + m.group(1) + "%");
+                        if (ZetPlayPlugin.INSTANCE != null) {
+                            ZetPlayPlugin.updateQueueStatus(ZetPlayPlugin.INSTANCE.getPreparingQuery(), "Vocal " + m.group(1) + "%");
+                        }
                         if (reportProgress) ZetPlayPlugin.updateStatus("Removing Vocals " + m.group(1) + "%");
                     }
                 }

@@ -398,6 +398,8 @@ private void startSendThread() {
 
     private Future<PreparedAudio> submitPrepare(String query, boolean isKaraoke) {
         return prepareExecutor.submit(() -> {
+            preparingQuery = query;
+            preparingStatus = "Queued";
             try {
                 ZetPlayQueue.Track cur = playQueue.getCurrent();
                 boolean isCurrent = cur != null && cur.query().equals(query);
