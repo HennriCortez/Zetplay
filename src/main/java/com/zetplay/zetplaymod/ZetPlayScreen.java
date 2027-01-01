@@ -49,8 +49,10 @@ public class ZetPlayScreen extends Screen {
         int topY = 24;
         int topH = this.height - 142;
 
-        // Top-Left bottom bar: Vocals, Skip & Stop next to progress bar
+        // Top-Left bottom bar: Pause/Resume, Vocals, Skip & Stop next to progress bar
         int barY = topY + topH - 24;
+        this.addRenderableWidget(Button.builder(Component.literal("⏯"), b ->
+                sendAction("PAUSE_RESUME", 0)).bounds(pad + leftW - 92, barY, 20, 18).build());
         this.addRenderableWidget(Button.builder(Component.literal("🎤"), b ->
                 sendAction("TOGGLE_VOCALS", 0)).bounds(pad + leftW - 70, barY, 20, 18).build());
         this.addRenderableWidget(Button.builder(Component.literal("⏭"), b ->
@@ -64,6 +66,7 @@ public class ZetPlayScreen extends Screen {
         this.searchBox = new EditBox(this.font, pad + 6, searchY, searchW, 20, Component.literal("Search song..."));
         this.searchBox.setMaxLength(120);
         this.addRenderableWidget(this.searchBox);
+        this.setInitialFocus(this.searchBox);
 
         this.addRenderableWidget(Button.builder(Component.literal("✕"), b -> {
             this.searchBox.setValue("");
@@ -115,18 +118,19 @@ public class ZetPlayScreen extends Screen {
         g.fill(rightX, topY, rightX + rightW, topY + topH, 0xB0121212);
         g.fill(pad, this.height - 110, this.width - pad, this.height - 12, 0xB0121212);
 
-        g.text(this.font, "§7Now Playing", pad + 8, topY + 6, 0xFFAAAAAA);
+        g.text(this.font, "§7Now Playing" + (!autoScrollLyrics ? "  §e[Re-center]" : ""), pad + 8, topY + 6, 0xFFAAAAAA);
         g.text(this.font, "§7Queue", rightX + 8, topY + 6, 0xFFAAAAAA);
         g.text(this.font, "§7Search & Suggestions", pad + 8, this.height - 106, 0xFFAAAAAA);
 
         ZetPlayNetwork.PlayerStatePayload state = ZetPlayClient.latestState;
-        String title = (state != null && !state.title().isEmpty()) ? state.title() : "Nothing playing";
-        if (!title.equals(lastTitle)) {
-            lastTitle = title;
+        String rawTitle = (state != null && !state.title().isEmpty()) ? state.title() : "Nothing playing";
+        String title = (state != null && state.paused() ? "§e[PAUSED] §f" : "§f") + rawTitle;
+        if (!rawTitle.equals(lastTitle)) {
+            lastTitle = rawTitle;
             autoScrollLyrics = true;
             scrollOffset = 0;
         }
-        g.text(this.font, "§f" + title, pad + 8, topY + 18, 0xFFFFFFFF);
+        g.text(this.font, title, pad + 8, topY + 18, 0xFFFFFFFF);
 
         // Queue list inside Top-Right Panel
         if (state == null || state.queueItems().isEmpty()) {
@@ -174,7 +178,7 @@ public class ZetPlayScreen extends Screen {
         }
         int barX = pad + 8;
         int barY = topY + topH - 18;
-        int barW = leftW - 84;
+        int barW = leftW - 106;
         g.fill(barX, barY, barX + barW, barY + 6, 0xFF444444);
         double ratio = Math.min(1.0, Math.max(0.0, (double) sec / totalSec));
         int fillW = (int) (barW * ratio);
@@ -254,10 +258,16 @@ public class ZetPlayScreen extends Screen {
         ZetPlayNetwork.PlayerStatePayload state = ZetPlayClient.latestState;
         if (state == null) return false;
 
+        // Click [Re-center] in header to re-enable auto-scroll
+        if (!autoScrollLyrics && mouseX >= pad + 70 && mouseX <= pad + 150 && mouseY >= topY && mouseY <= topY + 16) {
+            autoScrollLyrics = true;
+            return true;
+        }
+
         // Click on progress bar to seek backtrack
         int barX = pad + 8;
         int barY = topY + topH - 22;
-        int barW = leftW - 84;
+        int barW = leftW - 106;
         if (mouseX >= barX && mouseX <= barX + barW && mouseY >= barY && mouseY <= barY + 14) {
             long totalSec = 240;
             if (!state.lyricTimes().isEmpty()) {

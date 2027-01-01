@@ -265,7 +265,8 @@ public class KaraokeManager {
             }
             String title = ZetPlayPlugin.INSTANCE != null && ZetPlayPlugin.INSTANCE.playQueue.getCurrent() != null
                     ? (ZetPlayPlugin.INSTANCE.isDownloading() ? "§e[Downloading...] §f" : "") + ZetPlayPlugin.INSTANCE.playQueue.getCurrent().title() : "";
-            ZetPlayNetwork.broadcastState(server, title, false, Math.max(0, System.currentTimeMillis() - songStartMs), lyricShiftMs, currentLyrics);
+            boolean paused = ZetPlayPlugin.INSTANCE != null && ZetPlayPlugin.INSTANCE.playQueue.isPaused();
+            ZetPlayNetwork.broadcastState(server, title, paused, Math.max(0, System.currentTimeMillis() - songStartMs), lyricShiftMs, currentLyrics);
         }
     }
 
@@ -536,7 +537,8 @@ public class KaraokeManager {
                 }
             }
             String title = currentEntry != null ? currentEntry.query() : "";
-            ZetPlayNetwork.broadcastState(anySinger.level().getServer(), title, false, Math.max(0, System.currentTimeMillis() - songStartMs), lyricShiftMs, lyrics);
+            boolean paused = ZetPlayPlugin.INSTANCE != null && ZetPlayPlugin.INSTANCE.playQueue.isPaused();
+            ZetPlayNetwork.broadcastState(anySinger.level().getServer(), title, paused, Math.max(0, System.currentTimeMillis() - songStartMs), lyricShiftMs, lyrics);
         }
     }
 

@@ -158,6 +158,9 @@ public class ZetPlayNetwork {
             return;
         }
         switch (action) {
+            case "PAUSE_RESUME" -> {
+                if (plugin != null) plugin.playQueue.setPaused(!plugin.playQueue.isPaused());
+            }
             case "SKIP" -> {
                 if (plugin != null) plugin.playQueue.requestSkip();
             }
