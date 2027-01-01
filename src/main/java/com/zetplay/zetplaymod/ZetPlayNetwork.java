@@ -162,7 +162,11 @@ public class ZetPlayNetwork {
         }
         switch (action) {
             case "PAUSE_RESUME" -> {
-                if (plugin != null) plugin.playQueue.setPaused(!plugin.playQueue.isPaused());
+                if (plugin != null) {
+                    boolean nextPaused = !plugin.playQueue.isPaused();
+                    plugin.playQueue.setPaused(nextPaused);
+                    KaraokeManager.setPaused(nextPaused);
+                }
             }
             case "SKIP" -> {
                 if (plugin != null) plugin.playQueue.requestSkip();
