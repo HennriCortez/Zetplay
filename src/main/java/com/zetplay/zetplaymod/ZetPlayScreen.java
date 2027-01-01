@@ -139,8 +139,18 @@ public class ZetPlayScreen extends Screen {
             int maxQ = Math.max(1, (topH - 28) / 13);
             for (int i = 0; i < Math.min(state.queueItems().size(), maxQ); i++) {
                 String q = state.queueItems().get(i);
-                if (q.length() > 18) q = q.substring(0, 17) + "…";
-                g.text(this.font, "§f" + (i + 1) + ". §7" + q, rightX + 8, topY + 22 + i * 13, 0xFFAAAAAA);
+                String shortQ = q.length() > 18 ? q.substring(0, 17) + "…" : q;
+                g.text(this.font, "§f" + (i + 1) + ". §7" + shortQ, rightX + 8, topY + 22 + i * 13, 0xFFAAAAAA);
+            }
+            if (mouseX >= rightX && mouseX <= rightX + rightW && mouseY >= topY + 22) {
+                int hoveredQ = (mouseY - (topY + 22)) / 13;
+                if (hoveredQ >= 0 && hoveredQ < Math.min(state.queueItems().size(), maxQ)) {
+                    String fullQ = state.queueItems().get(hoveredQ);
+                    int tw = this.font.width(fullQ) + 8;
+                    int tx = Math.min(mouseX, this.width - tw - 4);
+                    g.fill(tx, mouseY - 16, tx + tw, mouseY - 2, 0xE0000000);
+                    g.text(this.font, "§f" + fullQ, tx + 4, mouseY - 13, 0xFFFFFFFF);
+                }
             }
         }
 
