@@ -1,5 +1,6 @@
 package com.zetplay.zetplaymod;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
@@ -49,11 +50,11 @@ public class ZetPlayScreen extends Screen {
         // Top-Left bottom bar: Vocals, Skip & Stop next to progress bar
         int barY = topY + topH - 24;
         this.addRenderableWidget(Button.builder(Component.literal("🎤"), b ->
-                sendAction("TOGGLE_VOCALS", 0)).bounds(pad + leftW - 66, barY, 20, 18).build());
+                sendAction("TOGGLE_VOCALS", 0)).bounds(pad + leftW - 70, barY, 20, 18).build());
         this.addRenderableWidget(Button.builder(Component.literal("⏭"), b ->
-                sendAction("SKIP", 0)).bounds(pad + leftW - 44, barY, 20, 18).build());
+                sendAction("SKIP", 0)).bounds(pad + leftW - 48, barY, 20, 18).build());
         this.addRenderableWidget(Button.builder(Component.literal("⏹"), b ->
-                sendAction("STOP", 0)).bounds(pad + leftW - 22, barY, 20, 18).build());
+                sendAction("STOP", 0)).bounds(pad + leftW - 26, barY, 20, 18).build());
 
         // Bottom Panel: Search Bar + Search / Play / Karaoke
         int searchY = this.height - 96;
@@ -106,7 +107,7 @@ public class ZetPlayScreen extends Screen {
         g.fill(rightX, topY, rightX + rightW, topY + topH, 0xB0121212);
         g.fill(pad, this.height - 110, this.width - pad, this.height - 12, 0xB0121212);
 
-        g.text(this.font, "§7Lyrics & Preview", pad + 8, topY + 6, 0xFFAAAAAA);
+        g.text(this.font, "§7Now Playing", pad + 8, topY + 6, 0xFFAAAAAA);
         g.text(this.font, "§7Queue", rightX + 8, topY + 6, 0xFFAAAAAA);
         g.text(this.font, "§7Search & Suggestions", pad + 8, this.height - 106, 0xFFAAAAAA);
 
@@ -157,7 +158,7 @@ public class ZetPlayScreen extends Screen {
         }
         int barX = pad + 8;
         int barY = topY + topH - 18;
-        int barW = leftW - 60;
+        int barW = leftW - 84;
         g.fill(barX, barY, barX + barW, barY + 6, 0xFF444444);
         double ratio = Math.min(1.0, Math.max(0.0, (double) sec / totalSec));
         g.fill(barX, barY, barX + (int) (barW * ratio), barY + 6, 0xFF1DB954);
@@ -229,7 +230,7 @@ public class ZetPlayScreen extends Screen {
         // Click on progress bar to seek backtrack
         int barX = pad + 8;
         int barY = topY + topH - 22;
-        int barW = leftW - 60;
+        int barW = leftW - 84;
         if (mouseX >= barX && mouseX <= barX + barW && mouseY >= barY && mouseY <= barY + 14) {
             long totalSec = 240;
             if (!state.lyricTimes().isEmpty()) {
@@ -253,6 +254,20 @@ public class ZetPlayScreen extends Screen {
             }
         }
         return false;
+    }
+
+    @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if (this.searchBox != null && this.searchBox.isFocused()
+                && (event.key() == InputConstants.KEY_RETURN || event.key() == InputConstants.KEY_NUMPADENTER)) {
+            String q = this.searchBox.getValue().trim();
+            if (!q.isEmpty()) {
+                isSearching = true;
+                sendAction("SEARCH_QUERY:" + q, 0);
+            }
+            return true;
+        }
+        return super.keyPressed(event);
     }
 
     @Override

@@ -239,7 +239,7 @@ public class KaraokeManager {
     }
 
     public static void tickPlayLyrics(short[] musicFrame, net.minecraft.server.MinecraftServer server) {
-        if (currentLyrics.isEmpty() || server == null) return;
+        if (server == null) return;
         if (!songStarted) {
             for (short s : musicFrame) {
                 if (s != 0) {
@@ -252,12 +252,14 @@ public class KaraokeManager {
         if (++lyricTickCounter >= 10) {
             lyricTickCounter = 0;
             if (!songStarted) return;
-            long elapsed = (System.currentTimeMillis() - songStartMs) + lyricShiftMs;
-            String line = formatLyricAt(currentLyrics, elapsed);
-            if (!line.isEmpty()) {
-                for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-                    if (!lyricsHidden.contains(p.getUUID())) {
-                        p.sendSystemMessage(Component.literal(line), true);
+            if (!currentLyrics.isEmpty()) {
+                long elapsed = (System.currentTimeMillis() - songStartMs) + lyricShiftMs;
+                String line = formatLyricAt(currentLyrics, elapsed);
+                if (!line.isEmpty()) {
+                    for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                        if (!lyricsHidden.contains(p.getUUID())) {
+                            p.sendSystemMessage(Component.literal(line), true);
+                        }
                     }
                 }
             }

@@ -40,7 +40,7 @@ public class ZetPlayAudio {
         }
     }
 
-    private static Path downloadToTemp(String query) throws IOException, InterruptedException {
+    private static Path downloadToTemp(String query, boolean reportProgress) throws IOException, InterruptedException {
         Path tmpDir = Paths.get(System.getProperty("java.io.tmpdir"), "zetplay");
         Files.createDirectories(tmpDir);
 
@@ -67,7 +67,7 @@ public class ZetPlayAudio {
                 var pctPattern = java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?)%");
                 while ((line = br.readLine()) != null) {
                     var m = pctPattern.matcher(line);
-                    if (m.find()) {
+                    if (reportProgress && m.find()) {
                         ZetPlayPlugin.updateStatus("Downloading " + m.group(1) + "%");
                     }
                 }
@@ -95,6 +95,10 @@ public class ZetPlayAudio {
      * Returns null if audio-separator is not installed or fails.
      */
     public static Path separateInstrumental(Path inputWav) {
+        return separateInstrumental(inputWav, true);
+    }
+
+    public static Path separateInstrumental(Path inputWav, boolean reportProgress) {
         String sepCmd = BinaryManager.getAudioSeparator();
         if (sepCmd == null) return null;
         try {
@@ -117,7 +121,7 @@ public class ZetPlayAudio {
                 var pctPattern = java.util.regex.Pattern.compile("(\\d+)%");
                 while ((line = br.readLine()) != null) {
                     var m = pctPattern.matcher(line);
-                    if (m.find()) {
+                    if (reportProgress && m.find()) {
                         ZetPlayPlugin.updateStatus("Removing Vocals " + m.group(1) + "%");
                     }
                 }
@@ -146,18 +150,22 @@ public class ZetPlayAudio {
     }
 
     public static java.util.concurrent.Future<Path> prefetch(String query) {
-        return prefetch(query, false);
+        return prefetch(query, false, true);
     }
 
     public static java.util.concurrent.Future<Path> prefetch(String query, boolean separateVocals) {
+        return prefetch(query, separateVocals, false);
+    }
+
+    public static java.util.concurrent.Future<Path> prefetch(String query, boolean separateVocals, boolean reportProgress) {
         return java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "zetplay-prefetch");
             t.setDaemon(true);
             return t;
         }).submit(() -> {
-            Path wav = downloadToTemp(query);
+            Path wav = downloadToTemp(query, reportProgress);
             if (separateVocals) {
-                Path inst = separateInstrumental(wav);
+                Path inst = separateInstrumental(wav, reportProgress);
                 if (inst != null) {
                     try { Files.deleteIfExists(wav); } catch (Exception ignored) {}
                     return inst;

@@ -308,6 +308,7 @@ private void startSendThread() {
                 }
 
                 try {
+                    KaraokeManager.setElapsedMs(0);
                     long seekSec = 0;
                     while (running) {
                         Path activeFile = (KaraokeManager.isActive() && !KaraokeManager.isVocalsEnabled() && instrumental != null)
