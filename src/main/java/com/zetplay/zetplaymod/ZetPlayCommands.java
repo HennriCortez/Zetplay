@@ -187,7 +187,6 @@ public class ZetPlayCommands {
                         KaraokeManager.KaraokeEntry next = KaraokeManager.pollNext(plugin.getServerApi());
                         if (next != null) {
                             context.getSource().sendSuccess(() -> Component.literal("§d[ZetPlay] Skipping to next karaoke: §f" + next.query() + " §7(" + next.singerNames() + ")"), false);
-                            handlePlay(next.singers().get(0), next.query());
                         } else {
                             context.getSource().sendSuccess(() -> Component.literal("§e[ZetPlay] Karaoke queue finished."), false);
                         }
@@ -223,11 +222,11 @@ public class ZetPlayCommands {
                             boolean started = KaraokeManager.enqueueOrStart(plugin.getServerApi(), query, List.of(player));
                             if (started) {
                                 player.sendSystemMessage(Component.literal("§d[ZetPlay] Karaoke started! Sing along (offset: " + KaraokeManager.getOffset(player.getUUID()) + "ms)."));
-                                handlePlay(player, query);
                             } else {
                                 int pos = KaraokeManager.getQueue().size();
                                 player.sendSystemMessage(Component.literal("§d[ZetPlay] Added to karaoke queue (#" + pos + "): §f" + query));
                             }
+                            handlePlay(player, query);
                             return 1;
                         })
                     )
@@ -248,12 +247,12 @@ public class ZetPlayCommands {
                                 if (started) {
                                     player.sendSystemMessage(Component.literal("§d[ZetPlay] Duet karaoke started with " + partner.getName().getString() + "!"));
                                     partner.sendSystemMessage(Component.literal("§d[ZetPlay] Duet karaoke started with " + player.getName().getString() + "!"));
-                                    handlePlay(player, query);
                                 } else {
                                     int pos = KaraokeManager.getQueue().size();
                                     player.sendSystemMessage(Component.literal("§d[ZetPlay] Duet added to karaoke queue (#" + pos + "): §f" + query));
                                     partner.sendSystemMessage(Component.literal("§d[ZetPlay] Duet added to karaoke queue (#" + pos + ") with " + player.getName().getString() + ": §f" + query));
                                 }
+                                handlePlay(player, query);
                                 return 1;
                             })
                         )
@@ -365,7 +364,8 @@ public class ZetPlayCommands {
             return;
         }
 
-        server.getPlayerList().broadcastSystemMessage(Component.literal("§b[ZetPlay] §fSearching: §e" + query + "§f..."), false);
+        String displayQuery = query.startsWith("http") ? "YouTube track" : query;
+        server.getPlayerList().broadcastSystemMessage(Component.literal("§b[ZetPlay] §fSearching: §e" + displayQuery + "§f..."), false);
 
         executor.submit(() -> {
             String title = ZetPlayAudio.resolveTitle(query);

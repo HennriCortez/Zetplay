@@ -353,10 +353,7 @@ private void startSendThread() {
             }
 
             if (KaraokeManager.isActive() && !playQueue.isSkipRequested()) {
-                KaraokeManager.KaraokeEntry nextKaraoke = KaraokeManager.pollNext(serverApi);
-                if (nextKaraoke != null && !nextKaraoke.singers().isEmpty()) {
-                    ZetPlayCommands.handlePlay(nextKaraoke.singers().get(0), nextKaraoke.query());
-                }
+                KaraokeManager.pollNext(serverApi);
             } else if (!KaraokeManager.isActive()) {
                 KaraokeManager.clearPlayLyrics();
             }

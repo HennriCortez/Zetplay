@@ -415,6 +415,15 @@ public class KaraokeManager {
      * Sends undelayed music to singers, and returns the delayed+mixed frame for the audience.
      */
     public static short[] processFrame(short[] musicFrame) {
+        if (!songStarted) {
+            for (short s : musicFrame) {
+                if (s != 0) {
+                    songStarted = true;
+                    songStartMs = System.currentTimeMillis();
+                    break;
+                }
+            }
+        }
         if (singerChannel != null && singerEncoder != null) {
             singerChannel.send(singerEncoder.encode(musicFrame));
         }
@@ -467,7 +476,9 @@ public class KaraokeManager {
             try {
                 String base = query.startsWith("http") ? ZetPlayAudio.resolveTitle(query) : query;
                 String cleanQuery = base.replace('-', ' ').replace('_', ' ')
-                        .replaceAll("(?i)\\b(karaoke|instrumental|off\\s*vocal|no\\s*vocals?|lyrics?|lyric\\s*video|minus\\s*one)\\b", "")
+                        .replaceAll("\\([^)]*\\)", " ")
+                        .replaceAll("\\[[^\\]]*\\]", " ")
+                        .replaceAll("(?i)\\b(karaoke|instrumental|off\\s*vocal|no\\s*vocals?|lyrics?|lyric\\s*video|minus\\s*one|official\\s*video|official\\s*audio|remastered)\\b", "")
                         .replaceAll("\\s+", " ").trim();
                 ZetPlayMod.LOGGER.info("[ZetPlay/Karaoke] Fetching lyrics for '{}'...", cleanQuery);
                 String encoded = URLEncoder.encode(cleanQuery, StandardCharsets.UTF_8);
@@ -533,28 +544,33 @@ public class KaraokeManager {
     private static void updateLyricsActionBar() {
         if (!songStarted) return;
         List<LyricLine> lyrics = currentLyrics;
-        if (lyrics.isEmpty()) return;
 
-        long elapsed = (System.currentTimeMillis() - songStartMs) + lyricShiftMs;
-        String singerLine = formatLyricAt(lyrics, elapsed);
-        String audienceLine = formatLyricAt(lyrics, Math.max(0, elapsed - maxOffsetMs));
+        if (!lyrics.isEmpty()) {
+            long elapsed = getElapsedMs() + lyricShiftMs;
+            String singerLine = formatLyricAt(lyrics, elapsed);
+            String audienceLine = formatLyricAt(lyrics, Math.max(0, elapsed - maxOffsetMs));
 
-        for (ServerPlayer p : singerPlayersMap.values()) {
-            if (!singerLine.isEmpty() && !lyricsHidden.contains(p.getUUID())) {
-                p.sendSystemMessage(Component.literal(singerLine), true);
+            for (ServerPlayer p : singerPlayersMap.values()) {
+                if (!singerLine.isEmpty() && !lyricsHidden.contains(p.getUUID())) {
+                    p.sendSystemMessage(Component.literal(singerLine), true);
+                }
             }
-        }
 
-        ServerPlayer anySinger = singerPlayersMap.values().stream().findFirst().orElse(null);
-        if (anySinger != null && anySinger.level().getServer() != null) {
-            if (!audienceLine.isEmpty()) {
+            ServerPlayer anySinger = singerPlayersMap.values().stream().findFirst().orElse(null);
+            if (anySinger != null && anySinger.level().getServer() != null && !audienceLine.isEmpty()) {
                 for (ServerPlayer p : anySinger.level().getServer().getPlayerList().getPlayers()) {
                     if (!singers.contains(p.getUUID()) && !lyricsHidden.contains(p.getUUID())) {
                         p.sendSystemMessage(Component.literal(audienceLine), true);
                     }
                 }
             }
-            String title = currentEntry != null ? currentEntry.query() : "";
+        }
+
+        ServerPlayer anySinger = singerPlayersMap.values().stream().findFirst().orElse(null);
+        if (anySinger != null && anySinger.level().getServer() != null) {
+            String title = ZetPlayPlugin.INSTANCE != null && ZetPlayPlugin.INSTANCE.playQueue.getCurrent() != null
+                    ? ZetPlayPlugin.INSTANCE.playQueue.getCurrent().title()
+                    : (currentEntry != null ? currentEntry.query() : "");
             boolean paused = ZetPlayPlugin.INSTANCE != null && ZetPlayPlugin.INSTANCE.playQueue.isPaused();
             ZetPlayNetwork.broadcastState(anySinger.level().getServer(), title, paused, getElapsedMs(), lyricShiftMs, lyrics);
         }

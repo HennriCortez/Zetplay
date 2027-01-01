@@ -155,8 +155,8 @@ public class ZetPlayNetwork {
         if (action.startsWith("KARAOKE_QUERY:")) {
             String q = action.substring("KARAOKE_QUERY:".length()).trim();
             if (!q.isEmpty() && plugin != null && plugin.getServerApi() != null) {
-                boolean started = KaraokeManager.enqueueOrStart(plugin.getServerApi(), q, List.of(sender));
-                if (started) ZetPlayCommands.handlePlay(sender, q);
+                KaraokeManager.enqueueOrStart(plugin.getServerApi(), q, List.of(sender));
+                ZetPlayCommands.handlePlay(sender, q);
             }
             return;
         }
