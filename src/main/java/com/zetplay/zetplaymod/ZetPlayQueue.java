@@ -65,10 +65,10 @@ public class ZetPlayQueue {
     }
 
     public boolean isSkipRequested() { return skipRequested; }
-    public void requestSkip() { skipRequested = true; paused = false; }
+    public void requestSkip() { skipRequested = true; paused = false; current = null; }
     public void clearSkip() { skipRequested = false; }
 
     public boolean isStopRequested() { return stopRequested; }
-    public void requestStop() { stopRequested = true; skipRequested = true; paused = false; }
+    public void requestStop() { stopRequested = true; skipRequested = true; paused = false; current = null; queue.clear(); }
     public void clearStop() { stopRequested = false; }
 }

@@ -257,6 +257,7 @@ public class KaraokeManager {
 
     public static void tickPlayLyrics(short[] musicFrame, net.minecraft.server.MinecraftServer server) {
         if (server == null) return;
+        if (ZetPlayPlugin.INSTANCE != null && (ZetPlayPlugin.INSTANCE.isDownloading() || ZetPlayPlugin.INSTANCE.playQueue.getCurrent() == null)) return;
         if (!songStarted) {
             for (short s : musicFrame) {
                 if (s != 0) {
@@ -543,6 +544,7 @@ public class KaraokeManager {
 
     private static void updateLyricsActionBar() {
         if (!songStarted) return;
+        if (ZetPlayPlugin.INSTANCE != null && (ZetPlayPlugin.INSTANCE.isDownloading() || ZetPlayPlugin.INSTANCE.playQueue.getCurrent() == null)) return;
         List<LyricLine> lyrics = currentLyrics;
 
         if (!lyrics.isEmpty()) {

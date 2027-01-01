@@ -335,6 +335,8 @@ private void startSendThread() {
                     }
                 } finally {
                     activeDurationMs = 0;
+                    playQueue.setCurrent(null);
+                    pcmQueue.clear();
                     try { java.nio.file.Files.deleteIfExists(downloaded); } catch (Exception ignored) {}
                     if (instrumental != null) {
                         try { java.nio.file.Files.deleteIfExists(instrumental); } catch (Exception ignored) {}
